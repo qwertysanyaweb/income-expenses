@@ -1,5 +1,5 @@
 const { Pool } = require('pg');
-const { db } = require('./db.cjs');
+const { db, getConnection } = require('./db.cjs');
 
 // Copy only durable records. Users with unverified email can request a new link.
 const tables = {
@@ -22,7 +22,7 @@ async function copy() {
   let postgres, mysql;
   try {
     postgres = await source.connect();
-    mysql = await db.getConnection();
+    mysql = await getConnection();
     await postgres.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await mysql.beginTransaction();
     for (const [table, fieldList] of Object.entries(tables)) {

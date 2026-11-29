@@ -22,7 +22,8 @@ async function call(path, method = 'GET', body, expected = 200) {
 
 async function check() {
   await call('/health');
-  await call('/auth/register', 'POST', { email, password, fullName: 'Test Saldo' }, 201);
+  const fullName = 'Тестовый пользователь';
+  await call('/auth/register', 'POST', { email, password, fullName }, 201);
   await call('/auth/login', 'POST', { email, password }, 403);
   const inbox = await (await fetch(inboxUrl + '/api/v1/search?query=' + encodeURIComponent('to:' + email))).json();
   const message = await (await fetch(inboxUrl + '/api/v1/message/' + inbox.messages[0].ID)).json();
@@ -44,6 +45,7 @@ async function check() {
   await call('/auth/refresh', 'POST', { refreshToken: login.refreshToken }, 401);
   access = session.accessToken;
   assert.equal((await call('/auth/me')).email, email);
+  assert.equal((await call('/auth/me')).fullName, fullName);
 
   const first = await call('/cards', 'POST', { name: 'Card A', currency: 'UZS', initialBalance: 2000 }, 201);
   const second = await call('/cards', 'POST', { name: 'Card B', currency: 'UZS', initialBalance: 0 }, 201);
@@ -79,7 +81,10 @@ async function check() {
   await call(path + '/top-ups', 'POST', { ...topUp, amount: 1 }, 400);
   await call('/cards/' + first.id + '/status', 'PUT', { frozen: false }, 204);
 
-  const category = await call('/categories', 'POST', { kind: 'EXPENSE', name: 'Smoke image' }, 201);
+  const name = 'Продукты 🛒';
+  const category = await call('/categories', 'POST', { kind: 'EXPENSE', name }, 201);
+  assert.equal(category.name, name);
+  assert.equal((await call('/categories/' + category.id)).name, name);
   const png = new (require('pngjs').PNG)({ width: 1, height: 1 });
   const file = new FormData();
   file.append('file', new Blob([require('pngjs').PNG.sync.write(png)], { type: 'image/png' }), 'image.png');

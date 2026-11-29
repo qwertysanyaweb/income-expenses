@@ -13,16 +13,36 @@ const db = mysql.createPool({
   queueLimit: 50
 });
 
-async function query(sql, params = [], connection = db) {
-  const [result] = await connection.execute(sql, params);
-  return result;
+async function getConnection() {
+  const connection = await db.getConnection();
+  try {
+    // A hosting provider's init_connect can override the handshake charset.
+    await connection.query('SET NAMES utf8mb4 COLLATE utf8mb4_general_ci');
+    return connection;
+  } catch (error) {
+    connection.destroy();
+    throw error;
+  }
+}
+
+async function query(sql, params = []) {
+  const connection = await getConnection();
+  try {
+    const [result] = await connection.execute(sql, params);
+    return result;
+  } finally {
+    connection.release();
+  }
 }
 
 async function transaction(work) {
-  const connection = await db.getConnection();
+  const connection = await getConnection();
   try {
     await connection.beginTransaction();
-    const result = await work((sql, params) => query(sql, params, connection));
+    const result = await work(async (sql, params) => {
+      const [rows] = await connection.execute(sql, params);
+      return rows;
+    });
     await connection.commit();
     return result;
   } catch (error) {
@@ -33,4 +53,4 @@ async function transaction(work) {
   }
 }
 
-module.exports = { db, query, transaction };
+module.exports = { db, getConnection, query, transaction };

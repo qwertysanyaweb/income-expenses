@@ -40,7 +40,8 @@ jobs:
           docker run -d --name saldo-db -p 127.0.0.1:3306:3306 \
             -e MYSQL_ROOT_PASSWORD=local-root -e MYSQL_DATABASE="$DB_NAME" \
             -e MYSQL_USER="$DB_USER" -e MYSQL_PASSWORD="$DB_PASSWORD" \
-            -v "$PWD/backend-node/schema.sql:/docker-entrypoint-initdb.d/001.sql:ro" mysql:8.4
+            -v "$PWD/backend-node/schema.sql:/docker-entrypoint-initdb.d/001.sql:ro" mysql:8.4 \
+            --init-connect='SET NAMES cp1251'
           docker run -d --name saldo-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1
           node backend-node/app.cjs &
           ready=0
