@@ -163,8 +163,8 @@
   .legend span { display: flex; align-items: center; gap: .28rem; }
   .legend i { width: .55rem; height: .55rem; border-radius: .19rem; background: var(--accent); }
   .legend span:nth-child(2) i { background: #ada3fa; }
-  .chart-scroll { overflow-x: auto; margin: 1rem 1.25rem 1.2rem; padding-bottom: .4rem; }
-  .chart { position: relative; display: flex; gap: .45rem; min-width: calc(var(--chart-months) * 7.5rem); }
+  .chart-scroll { overflow-x: auto; direction: rtl; margin: 1rem 1.25rem 1.2rem; padding-bottom: .4rem; }
+  .chart { position: relative; display: flex; direction: ltr; gap: .45rem; min-width: calc(var(--chart-months) * 7.5rem); }
   .graph-line { position: absolute; inset: 0 0 auto; height: 11rem; display: flex; flex-direction: column; justify-content: space-between; }
   .graph-line i { border-top: 1px dashed #e3e4f0; }
   .chart-month { flex: 1; min-width: 0; display: grid; grid-template-rows: 11rem auto; z-index: 1; text-align: center; }
