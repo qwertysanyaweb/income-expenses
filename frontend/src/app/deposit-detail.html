@@ -53,6 +53,44 @@
     }
   </section>
 
+  <section class="panel data-panel top-up-panel" aria-labelledby="deposit-months-title">
+    <div class="list-toolbar"><h2 id="deposit-months-title">По месяцам</h2></div>
+    <form class="filters calc-filters" ngNativeValidate (ngSubmit)="loadMonths()">
+      <label>Последние месяцы<select name="monthLimit" [(ngModel)]="monthLimit">
+        <option [ngValue]="3">3 месяца</option><option [ngValue]="6">6 месяцев</option>
+        <option [ngValue]="12">12 месяцев</option><option [ngValue]="24">24 месяца</option>
+      </select></label>
+      <label>До месяца включительно<input type="month" name="throughMonth" [(ngModel)]="throughMonth"></label>
+      <div class="filter-actions"><button class="button secondary" type="submit" [disabled]="monthsLoading()">Показать</button></div>
+    </form>
+    @if (monthsError()) {
+      <p class="inline-alert alert" role="alert">{{ monthsError() }} <button class="text-button" type="button" (click)="loadMonths()">Повторить</button></p>
+    } @else if (monthsLoading()) {
+      <p class="section-status" role="status">Загрузка…</p>
+    } @else if (!months().length) {
+      <saldo-empty icon="calendar-days" title="Нет данных за выбранные месяцы" detail="Проверьте дату открытия и выбранный период." />
+    } @else {
+      <p class="muted month-note">Влияние движений показывает, на сколько изменились расчётные проценты по сравнению с месяцем без пополнений и снятий.</p>
+      <div class="month-grid">
+        @for (month of months(); track month.month) {
+          <article class="month-card">
+            <h3>{{ dateLabel(month.month, { month: 'long', year: 'numeric' }) }}</h3>
+            <dl>
+              <div><dt>Основная сумма на начало</dt><dd>{{ money(month.openingPrincipal, current.currency) }}</dd></div>
+              <div><dt>Основная сумма на конец</dt><dd><strong>{{ money(month.closingPrincipal, current.currency) }}</strong></dd></div>
+              <div><dt>Изменение суммы</dt><dd [class.income-text]="month.principalChange > 0" [class.danger-text]="month.principalChange < 0">{{ signedMoney(month.principalChange, current.currency) }}</dd></div>
+              @if (month.topUps) { <div><dt>Пополнения</dt><dd>{{ signedMoney(month.topUps, current.currency) }}</dd></div> }
+              @if (month.withdrawals) { <div><dt>Снятия</dt><dd>{{ signedMoney(-month.withdrawals, current.currency) }}</dd></div> }
+              <div><dt>{{ month.projected ? 'Прогноз процентов' : 'Расчётные проценты' }}</dt><dd><strong>{{ money(month.interest, current.currency) }}</strong></dd></div>
+              <div><dt>Влияние движений</dt><dd [class.income-text]="month.movementInterestChange > 0" [class.danger-text]="month.movementInterestChange < 0">{{ signedMoney(month.movementInterestChange, current.currency) }}</dd></div>
+              <div><dt>Банк выплатил</dt><dd>{{ money(month.interestPaid, current.currency) }}</dd></div>
+            </dl>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
   @if (current.kind === 'REPLENISHABLE') {
     <section class="panel data-panel top-up-panel">
       <div class="list-toolbar"><h2>Пополнения</h2>

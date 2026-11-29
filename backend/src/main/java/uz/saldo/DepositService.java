@@ -7,6 +7,10 @@ import java.math.RoundingMode;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -165,21 +169,73 @@ class DepositService {
         if (end.isAfter(LATEST) || !end.isAfter(start) || (deposit.endsOn() != null && end.isAfter(deposit.endsOn()))) {
             throw ApiException.badRequest("Calculation end must follow start and be within deposit term");
         }
+        return calculateRange(deposit, start, end);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<DepositMonth> monthly(UUID owner, UUID id, int months, LocalDate through) {
+        Deposit deposit = get(owner, id, false);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
+        YearMonth last = YearMonth.from(through == null || through.isAfter(today) ? today : through);
+        if (deposit.endsOn() != null && last.isAfter(YearMonth.from(deposit.endsOn()))) {
+            last = YearMonth.from(deposit.endsOn());
+        }
+        YearMonth openingMonth = YearMonth.from(deposit.startsOn());
+        if (last.isBefore(openingMonth)) return List.of();
+
+        YearMonth first = last.minusMonths(months - 1);
+        if (first.isBefore(openingMonth)) first = openingMonth;
+        var paidByMonth = new HashMap<LocalDate, BigDecimal>();
+        var payments = db.sql("""
+                SELECT date_trunc('month', occurred_on)::date AS month, sum(amount) AS amount
+                FROM deposit_movements
+                WHERE deposit_id = :id AND kind = 'INTEREST'
+                  AND occurred_on >= :first AND occurred_on < :end AND occurred_on <= :today
+                GROUP BY 1
+                """).param("id", id).param("first", first.atDay(1))
+                .param("end", last.plusMonths(1).atDay(1)).param("today", today)
+                .query(MonthlyPayment.class).list();
+        for (MonthlyPayment payment : payments) paidByMonth.put(payment.month(), payment.amount());
+
+        var result = new ArrayList<DepositMonth>();
+        for (YearMonth month = last; !month.isBefore(first); month = month.minusMonths(1)) {
+            LocalDate monthStart = month.atDay(1);
+            LocalDate start = monthStart.isBefore(deposit.startsOn()) ? deposit.startsOn() : monthStart;
+            LocalDate end = month.plusMonths(1).atDay(1);
+            if (deposit.endsOn() != null && end.isAfter(deposit.endsOn())) end = deposit.endsOn();
+
+            Calculation calc = calculateRange(deposit, start, end);
+            BigDecimal baseline = interest(deposit, calc.openingPrincipal().multiply(BigDecimal.valueOf(calc.days())));
+            result.add(new DepositMonth(monthStart, start, end, calc.openingPrincipal(), calc.topUps(),
+                    calc.withdrawals(), calc.closingPrincipal(), calc.closingPrincipal().subtract(calc.openingPrincipal()),
+                    calc.interest(), calc.interest().subtract(baseline),
+                    paidByMonth.getOrDefault(monthStart, BigDecimal.ZERO), end.isAfter(today)));
+        }
+        return result;
+    }
+
+    record MonthlyPayment(LocalDate month, BigDecimal amount) {}
+
+    private Calculation calculateRange(Deposit deposit, LocalDate start, LocalDate end) {
         Accrual sums = db.sql("""
                 SELECT coalesce(sum(amount) FILTER (WHERE occurred_on < :start), 0) AS previous,
                        coalesce(sum(amount) FILTER (WHERE occurred_on >= :start AND amount > 0), 0) AS top_ups,
                        coalesce(sum(-amount) FILTER (WHERE occurred_on >= :start AND amount < 0), 0) AS withdrawals,
                        coalesce(sum(amount * (:end - greatest(occurred_on, :start))), 0) AS weighted
                 FROM deposit_principal_changes WHERE deposit_id = :id AND occurred_on < :end
-                """).param("id", id).param("start", start).param("end", end).query(Accrual.class).single();
+                """).param("id", deposit.id()).param("start", start).param("end", end).query(Accrual.class).single();
         long days = ChronoUnit.DAYS.between(start, end);
         BigDecimal weightedPrincipal = deposit.principal().multiply(BigDecimal.valueOf(days)).add(sums.weighted());
-        BigDecimal interest = weightedPrincipal.multiply(deposit.annualRate())
-                .divide(BigDecimal.valueOf(36_500), 2, RoundingMode.HALF_UP);
+        BigDecimal interest = interest(deposit, weightedPrincipal);
         BigDecimal opening = deposit.principal().add(sums.previous());
         BigDecimal closing = opening.add(sums.topUps()).subtract(sums.withdrawals());
         return new Calculation(start, end, days, deposit.currency(), opening, sums.topUps(), sums.withdrawals(),
                 interest, closing, closing.add(interest));
+    }
+
+    private static BigDecimal interest(Deposit deposit, BigDecimal weightedPrincipal) {
+        return weightedPrincipal.multiply(deposit.annualRate())
+                .divide(BigDecimal.valueOf(36_500), 2, RoundingMode.HALF_UP);
     }
 
     void requireNonnegativePrincipal(UUID id, BigDecimal initial) {

@@ -15,6 +15,12 @@ export class Overview {
   private readonly entries = signal<Entry[]>([]);
   private readonly categories = signal<Category[]>([]);
   readonly recent = signal<Entry[]>([]);
+  readonly tabs = [
+    { id: 'cards', label: 'Карты' },
+    { id: 'deposits', label: 'Вклады' },
+    { id: 'recent', label: 'Операции' },
+  ] as const;
+  readonly activeTab = signal<typeof this.tabs[number]['id']>('cards');
   readonly cards = signal<Card[]>([]);
   readonly cardsLoading = signal(true);
   readonly cardsError = signal('');
@@ -59,6 +65,24 @@ export class Overview {
     void this.load();
     void this.loadCards();
     void this.loadDeposits();
+  }
+
+  onTabKey(event: KeyboardEvent) {
+    const buttons = Array.from((event.currentTarget as HTMLElement).parentElement!
+      .querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const current = this.tabs.findIndex(tab => tab.id === this.activeTab());
+    const length = this.tabs.length;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (current - 1 + length) % length; break;
+      case 'ArrowRight': next = (current + 1) % length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    this.activeTab.set(this.tabs[next].id);
+    buttons[next]?.focus();
   }
 
   async loadCards() {

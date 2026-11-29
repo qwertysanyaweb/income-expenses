@@ -33,6 +33,11 @@ export interface Deposit {
 export interface TopUp { id: string; amount: number; occurredOn: string; cardId: string | null }
 export type DepositMovementKind = 'WITHDRAWAL' | 'INTEREST';
 export interface DepositMovement { id: string; kind: DepositMovementKind; amount: number; occurredOn: string; cardId: string | null }
+export interface DepositMonth {
+  month: string; from: string; to: string; openingPrincipal: number; topUps: number; withdrawals: number;
+  closingPrincipal: number; principalChange: number; interest: number; movementInterestChange: number;
+  interestPaid: number; projected: boolean;
+}
 export interface DepositBalance { principal: number; interestPaid: number }
 export interface Calculation {
   from: string; to: string; days: number; currency: string; openingPrincipal: number;

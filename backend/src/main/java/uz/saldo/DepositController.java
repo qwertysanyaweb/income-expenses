@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -83,6 +84,21 @@ class DepositController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         deposits.delete(OwnedQuery.owner(jwt), id);
+    }
+
+    record DepositMonth(LocalDate month, LocalDate from, LocalDate to, BigDecimal openingPrincipal,
+                        BigDecimal topUps, BigDecimal withdrawals, BigDecimal closingPrincipal,
+                        BigDecimal principalChange, BigDecimal interest, BigDecimal movementInterestChange,
+                        BigDecimal interestPaid, boolean projected) {}
+
+    @GetMapping("/{id}/monthly")
+    List<DepositMonth> monthly(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                               @RequestParam(defaultValue = "12") int months,
+                               @RequestParam(required = false) LocalDate through) {
+        if (months < 1 || months > 24) {
+            throw ApiException.badRequest("months must be between 1 and 24");
+        }
+        return deposits.monthly(OwnedQuery.owner(jwt), id, months, through);
     }
 
     @GetMapping("/{id}/calculation")

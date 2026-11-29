@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { Api, Calculation, CalculationUnit, Card, Deposit, DepositBalance, DepositMovement, DepositMovementKind, TopUp, errorMessage } from './api';
+import { Api, Calculation, CalculationUnit, Card, Deposit, DepositBalance, DepositMonth, DepositMovement, DepositMovementKind, TopUp, errorMessage } from './api';
 import { Empty, ListData, Modal, Pagination, dateLabel, localDate, money } from './ui';
 
 @Component({
@@ -15,6 +15,12 @@ export class DepositDetail {
   readonly movements = new ListData<DepositMovement>(this.api, this.path + '/movements');
   readonly balance = signal<DepositBalance | null>(null);
   readonly balanceError = signal('');
+  readonly months = signal<DepositMonth[]>([]);
+  readonly monthsLoading = signal(false);
+  readonly monthsError = signal('');
+  private monthRequest = 0;
+  monthLimit = 12;
+  throughMonth = '';
   readonly selectedMovement = signal<DepositMovement | null>(null);
   readonly topUps = new ListData<TopUp>(this.api, this.path + '/top-ups');
   readonly cards = signal<Card[]>([]);
@@ -50,7 +56,7 @@ export class DepositDetail {
       this.period = { unit: 'PERIOD', from: deposit.startsOn,
         to: deposit.endsOn ?? (today > deposit.startsOn ? today : localDate(start)) };
       this.deposit.set(deposit);
-      await Promise.all([this.calculate(), this.loadBalance(), this.movements.load({}), ...(deposit.kind === 'REPLENISHABLE' ? [this.loadTopUps()] : [])]);
+      await Promise.all([this.calculate(), this.loadBalance(), this.loadMonths(), this.movements.load({}), ...(deposit.kind === 'REPLENISHABLE' ? [this.loadTopUps()] : [])]);
     } catch (error) {
       this.loadError.set(errorMessage(error));
     }
@@ -71,6 +77,26 @@ export class DepositDetail {
     } finally {
       this.calculating.set(false);
     }
+  }
+
+  async loadMonths() {
+    const request = ++this.monthRequest;
+    this.monthsError.set('');
+    this.monthsLoading.set(true);
+    try {
+      const months = await this.api.get<DepositMonth[]>(this.path + '/monthly', {
+        months: this.monthLimit, through: this.throughMonth ? this.throughMonth + '-01' : undefined
+      });
+      if (request === this.monthRequest) this.months.set(months);
+    } catch (error) {
+      if (request === this.monthRequest) this.monthsError.set(errorMessage(error));
+    } finally {
+      if (request === this.monthRequest) this.monthsLoading.set(false);
+    }
+  }
+
+  signedMoney(amount: number, currency: string) {
+    return (amount > 0 ? '+' : '') + money(amount, currency);
   }
 
   async loadBalance() {
@@ -164,7 +190,7 @@ export class DepositDetail {
     try {
       await action();
       this.modal.set(null);
-      await Promise.all([this.loadTopUps(this.topUps.data().page), this.calculate(), this.loadBalance(),
+      await Promise.all([this.loadTopUps(this.topUps.data().page), this.calculate(), this.loadBalance(), this.loadMonths(),
         this.movements.load({}, this.movements.data().page)]);
     } catch (error) {
       this.actionError.set(errorMessage(error));

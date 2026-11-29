@@ -383,3 +383,16 @@
     .native-android .entries-table .entry-title { min-width: 0; }
   }
 }
+
+@layer components {
+  .overview-chart { margin-bottom: 1.25rem; }
+  .overview-tabs { width: fit-content; margin-bottom: .95rem; }
+  .month-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; padding: 1rem 1.25rem; }
+  .month-card { border: 1px solid var(--line); border-radius: .75rem; padding: .75rem; min-width: 0; }
+  .month-card h3 { text-transform: capitalize; }
+  .month-card dl { margin: .55rem 0 0; }
+  .month-card dl > div { display: flex; justify-content: space-between; gap: .5rem; padding: .24rem 0; }
+  .month-card dt { color: var(--muted); }
+  .month-card dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+  .month-note { padding: .85rem 1.25rem 0; }
+}

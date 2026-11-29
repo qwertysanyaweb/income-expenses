@@ -7,7 +7,63 @@
 <a class="button primary mobile-add" routerLink="/entries" [queryParams]="{ new: 'true' }" aria-label="Новая операция">
   <lucide-icon name="plus" />
 </a>
-<section class="overview-cards" aria-labelledby="overview-cards-title">
+<div class="dashboard-toolbar">
+  <h2>Движение средств</h2>
+  <div class="toolbar-controls">
+    <select aria-label="Валюта обзора" [ngModel]="currency()" (ngModelChange)="currency.set($event)">
+      @for (option of currencies(); track option) { <option [value]="option">{{ option }}</option> }
+    </select>
+    <select aria-label="Период обзора" [ngModel]="period()" (ngModelChange)="period.set($event)">
+      <option [ngValue]="1">Этот месяц</option><option [ngValue]="3">3 месяца</option><option [ngValue]="6">6 месяцев</option>
+    </select>
+  </div>
+</div>
+<div class="stats-grid" [attr.aria-busy]="loading()">
+  <article class="stat-card balance-card"><span class="stat-icon"><lucide-icon name="wallet" /></span>
+    <p>Остаток за период</p><strong>{{ loading() || error() ? '—' : money(income() - expense(), currency()) }}</strong>
+  </article>
+  <article class="stat-card"><span class="stat-icon income-tone"><lucide-icon name="arrow-down-left" /></span>
+    <p>Доходы</p><strong>{{ loading() || error() ? '—' : money(income(), currency()) }}</strong>
+  </article>
+  <article class="stat-card"><span class="stat-icon expense-tone"><lucide-icon name="arrow-up-right" /></span>
+    <p>Расходы</p><strong>{{ loading() || error() ? '—' : money(expense(), currency()) }}</strong>
+  </article>
+</div>
+<div class="overview-chart">
+  <section class="panel chart-panel">
+    <div class="panel-heading"><div><h2>По месяцам</h2><p>Доходы и расходы в {{ currency() }}</p></div>
+      <div class="legend"><span><i></i> Доходы</span><span><i></i> Расходы</span></div>
+    </div>
+    @if (loading()) { <p class="section-status" role="status">Загрузка…</p> }
+    @else if (!error()) {
+      <div class="chart" [class.chart-empty]="!income() && !expense()" aria-label="Доходы и расходы по месяцам">
+        <div class="graph-line"><i></i><i></i><i></i><i></i></div>
+        @for (month of chart(); track month.date) {
+          <div class="chart-month">
+            <div class="bars">
+              <div class="bar income-bar" [style.height.%]="month.income / ceiling() * 100"
+                [title]="dateLabel(month.date, { month: 'long' }) + ' — доходы: ' + money(month.income, currency())"></div>
+              <div class="bar expense-bar" [style.height.%]="month.expense / ceiling() * 100"
+                [title]="dateLabel(month.date, { month: 'long' }) + ' — расходы: ' + money(month.expense, currency())"></div>
+            </div>
+            <span>{{ dateLabel(month.date, { month: 'short' }) }}</span>
+          </div>
+        }
+        @if (!income() && !expense()) { <p class="chart-message">Нет операций за этот период</p> }
+      </div>
+    }
+  </section>
+</div>
+<div class="segments overview-tabs" role="tablist" aria-label="Сведения на главной">
+  @for (tab of tabs; track tab.id) {
+    <button type="button" role="tab" [id]="'overview-tab-' + tab.id" [attr.aria-controls]="'overview-panel-' + tab.id"
+      [attr.aria-selected]="activeTab() === tab.id" [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+      [class.selected]="activeTab() === tab.id" (click)="activeTab.set(tab.id)" (keydown)="onTabKey($event)">
+      {{ tab.label }}
+    </button>
+  }
+</div>
+<section class="overview-cards" id="overview-panel-cards" role="tabpanel" aria-labelledby="overview-tab-cards" [hidden]="activeTab() !== 'cards'">
   <div class="dashboard-toolbar">
     <h2 id="overview-cards-title">Карты и остатки</h2>
     <a class="text-button" routerLink="/cards">Все карты <lucide-icon name="arrow-right" /></a>
@@ -44,7 +100,7 @@
     </ul>
   }
 </section>
-<section class="overview-cards" aria-labelledby="overview-deposits-title">
+<section class="overview-cards" id="overview-panel-deposits" role="tabpanel" aria-labelledby="overview-tab-deposits" [hidden]="activeTab() !== 'deposits'">
   <div class="dashboard-toolbar">
     <h2 id="overview-deposits-title">Вклады</h2>
     <a class="text-button" routerLink="/deposits">Все вклады <lucide-icon name="arrow-right" /></a>
@@ -79,53 +135,8 @@
     </ul>
   }
 </section>
-<div class="dashboard-toolbar">
-  <h2>Движение средств</h2>
-  <div class="toolbar-controls">
-    <select aria-label="Валюта обзора" [ngModel]="currency()" (ngModelChange)="currency.set($event)">
-      @for (option of currencies(); track option) { <option [value]="option">{{ option }}</option> }
-    </select>
-    <select aria-label="Период обзора" [ngModel]="period()" (ngModelChange)="period.set($event)">
-      <option [ngValue]="1">Этот месяц</option><option [ngValue]="3">3 месяца</option><option [ngValue]="6">6 месяцев</option>
-    </select>
-  </div>
-</div>
-<div class="stats-grid" [attr.aria-busy]="loading()">
-  <article class="stat-card balance-card"><span class="stat-icon"><lucide-icon name="wallet" /></span>
-    <p>Остаток за период</p><strong>{{ loading() || error() ? '—' : money(income() - expense(), currency()) }}</strong>
-  </article>
-  <article class="stat-card"><span class="stat-icon income-tone"><lucide-icon name="arrow-down-left" /></span>
-    <p>Доходы</p><strong>{{ loading() || error() ? '—' : money(income(), currency()) }}</strong>
-  </article>
-  <article class="stat-card"><span class="stat-icon expense-tone"><lucide-icon name="arrow-up-right" /></span>
-    <p>Расходы</p><strong>{{ loading() || error() ? '—' : money(expense(), currency()) }}</strong>
-  </article>
-</div>
-<div class="dashboard-grid">
-  <section class="panel chart-panel">
-    <div class="panel-heading"><div><h2>По месяцам</h2><p>Доходы и расходы в {{ currency() }}</p></div>
-      <div class="legend"><span><i></i> Доходы</span><span><i></i> Расходы</span></div>
-    </div>
-    @if (loading()) { <p class="section-status" role="status">Загрузка…</p> }
-    @else if (!error()) {
-      <div class="chart" [class.chart-empty]="!income() && !expense()" aria-label="Доходы и расходы по месяцам">
-        <div class="graph-line"><i></i><i></i><i></i><i></i></div>
-        @for (month of chart(); track month.date) {
-          <div class="chart-month">
-            <div class="bars">
-              <div class="bar income-bar" [style.height.%]="month.income / ceiling() * 100"
-                [title]="dateLabel(month.date, { month: 'long' }) + ' — доходы: ' + money(month.income, currency())"></div>
-              <div class="bar expense-bar" [style.height.%]="month.expense / ceiling() * 100"
-                [title]="dateLabel(month.date, { month: 'long' }) + ' — расходы: ' + money(month.expense, currency())"></div>
-            </div>
-            <span>{{ dateLabel(month.date, { month: 'short' }) }}</span>
-          </div>
-        }
-        @if (!income() && !expense()) { <p class="chart-message">Нет операций за этот период</p> }
-      </div>
-    }
-  </section>
-  <section class="panel recent-panel">
+  <section class="panel recent-panel" id="overview-panel-recent" role="tabpanel"
+    aria-labelledby="overview-tab-recent" [hidden]="activeTab() !== 'recent'">
     <div class="panel-heading"><div><h2>Последние операции</h2><p>Недавние доходы и расходы</p></div>
       <a class="text-button" routerLink="/entries">Все <lucide-icon name="arrow-right" /></a>
     </div>
@@ -146,4 +157,3 @@
       </ul>
     }
   </section>
-</div>
