@@ -22,7 +22,7 @@ if [ -L backend-node/node_modules ]; then
 else
     npm --prefix backend-node ci --omit=dev
 fi
-npm --prefix frontend ci
+npm --prefix frontend ci --include=dev
 npm --prefix frontend run build
 touch backend-node/tmp/restart.txt
 printf '%s\n' "$revision" >backend-node/tmp/deployed-revision
