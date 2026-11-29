@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { Api, Card, Category, Entry, errorMessage } from './api';
+import { Api, Card, Category, Deposit, Entry, errorMessage } from './api';
 import { daysToExpiry, expiryLabel } from './card-alerts';
 import { Empty, dateLabel, localDate, money } from './ui';
 
@@ -18,6 +18,9 @@ export class Overview {
   readonly cards = signal<Card[]>([]);
   readonly cardsLoading = signal(true);
   readonly cardsError = signal('');
+  readonly deposits = signal<Deposit[]>([]);
+  readonly depositsLoading = signal(true);
+  readonly depositsError = signal('');
   readonly loading = signal(true);
   readonly error = signal('');
   readonly currency = signal('UZS');
@@ -55,6 +58,7 @@ export class Overview {
   constructor() {
     void this.load();
     void this.loadCards();
+    void this.loadDeposits();
   }
 
   async loadCards() {
@@ -66,6 +70,18 @@ export class Overview {
       this.cardsError.set(errorMessage(error));
     } finally {
       this.cardsLoading.set(false);
+    }
+  }
+
+  async loadDeposits() {
+    this.depositsLoading.set(true);
+    this.depositsError.set('');
+    try {
+      this.deposits.set(await this.api.all<Deposit>('/deposits'));
+    } catch (error) {
+      this.depositsError.set(errorMessage(error));
+    } finally {
+      this.depositsLoading.set(false);
     }
   }
 

@@ -44,6 +44,41 @@
     </ul>
   }
 </section>
+<section class="overview-cards" aria-labelledby="overview-deposits-title">
+  <div class="dashboard-toolbar">
+    <h2 id="overview-deposits-title">Вклады</h2>
+    <a class="text-button" routerLink="/deposits">Все вклады <lucide-icon name="arrow-right" /></a>
+  </div>
+  @if (depositsLoading()) {
+    <p class="panel section-status" role="status">Загрузка вкладов…</p>
+  } @else if (depositsError()) {
+    <p class="alert" role="alert">{{ depositsError() }}
+      <button class="text-button" type="button" (click)="loadDeposits()">Повторить</button>
+    </p>
+  } @else if (!deposits().length) {
+    <div class="panel overview-cards-empty">
+      <span class="icon-tile"><lucide-icon name="landmark" /></span>
+      <p class="muted">Вкладов пока нет.</p>
+      <a class="button secondary" routerLink="/deposits">Перейти к вкладам</a>
+    </div>
+  } @else {
+    <ul class="overview-card-list">
+      @for (deposit of deposits(); track deposit.id) {
+        <li>
+          <a class="panel overview-card" [routerLink]="['/deposits', deposit.id]">
+            <span class="icon-tile"><lucide-icon name="landmark" /></span>
+            <span class="overview-card-info">
+              <span>{{ deposit.name }}</span>
+              <strong>{{ money(deposit.principal, deposit.currency) }}</strong>
+              <small>Начальная сумма · {{ deposit.annualRate }}% годовых</small>
+              <small>До {{ dateLabel(deposit.endsOn) }}</small>
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+</section>
 <div class="dashboard-toolbar">
   <h2>Движение средств</h2>
   <div class="toolbar-controls">
