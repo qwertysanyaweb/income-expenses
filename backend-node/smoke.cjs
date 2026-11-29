@@ -67,9 +67,9 @@ async function check() {
   assert.equal((await call('/cards/' + first.id)).balance, 1020);
   await call('/entries/' + entry.id, 'DELETE', undefined, 204);
   assert.equal((await call('/cards/' + first.id)).balance, 920);
-  await call('/cards/' + first.id + '/status', 'PUT', { frozen: true });
+  await call('/cards/' + first.id + '/status', 'PUT', { frozen: true }, 204);
   await call(path + '/top-ups', 'POST', { ...topUp, amount: 1 }, 400);
-  await call('/cards/' + first.id + '/status', 'PUT', { frozen: false });
+  await call('/cards/' + first.id + '/status', 'PUT', { frozen: false }, 204);
 
   const category = await call('/categories', 'POST', { kind: 'EXPENSE', name: 'Smoke image' }, 201);
   const png = new (require('pngjs').PNG)({ width: 1, height: 1 });

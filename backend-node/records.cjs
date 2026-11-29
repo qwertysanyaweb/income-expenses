@@ -47,12 +47,11 @@ function recordRoutes() {
     router.put('/cards/:id/' + endpoint, async (request, response) => {
       const key = id(request.params.id);
       const value = parse(request.body || {});
-      const card = await write(request.owner, async run => {
+      await write(request.owner, async run => {
         await lookup(run, 'cards', 'id', request, key);
         await run('UPDATE cards SET ' + column + ' = ? WHERE id = ?', [value, key]);
-        return lookup(run, 'card_balances', cardFields, request, key);
       });
-      response.json(json(card));
+      response.sendStatus(204);
     });
   }
   router.delete('/cards/:id', async (request, response) => {

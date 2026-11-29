@@ -69,7 +69,8 @@ async function operationEntry(run, owner, account, cardId, amount, occurredOn, k
   const label = { OPEN: 'Открытие вклада: ', TOP_UP: 'Пополнение вклада: ',
     WITHDRAWAL: 'Снятие со вклада: ', INTEREST: 'Проценты по вкладу: ' }[kind];
   return linkedEntry(run, owner, { amount, cardId, occurredOn, currency: account.currency,
-    kind: expense ? 'EXPENSE' : 'INCOME', categoryName: 'Вклад', description: label + account.name,
+    kind: expense ? 'EXPENSE' : 'INCOME', categoryName: kind === 'INTEREST' ? 'Проценты по вкладу' : 'Вклад',
+    description: label + account.name,
     excludeFromTotals: kind === 'WITHDRAWAL' });
 }
 

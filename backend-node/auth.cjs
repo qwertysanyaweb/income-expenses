@@ -63,6 +63,8 @@ function authRoutes(secret) {
     host: process.env.SMTP_HOST,
     port,
     secure: port === 465,
+    disableFileAccess: true,
+    disableUrlAccess: true,
     requireTLS: port !== 465 && process.env.SMTP_ALLOW_PLAINTEXT !== '1',
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
     connectionTimeout: 10000,
@@ -98,7 +100,8 @@ function authRoutes(secret) {
     const html = layout.replace(/%%|%s/g, placeholder => placeholder === '%%' ? '%' : escapeHtml(parts.shift()));
     try {
       await smtp.sendMail({
-        from: process.env.SMTP_FROM, to: account.email, subject, html, text: message + '\n' + link.href
+        from: process.env.SMTP_FROM, to: { name: '', address: account.email },
+        subject, html, text: message + '\n' + link.href
       });
     } catch (error) {
       console.error('SMTP failed', error.code);
