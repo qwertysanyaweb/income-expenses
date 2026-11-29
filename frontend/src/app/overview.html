@@ -36,21 +36,28 @@
     </div>
     @if (loading()) { <p class="section-status" role="status">Загрузка…</p> }
     @else if (!error()) {
-      <div class="chart" [class.chart-empty]="!income() && !expense()" aria-label="Доходы и расходы по месяцам">
-        <div class="graph-line"><i></i><i></i><i></i><i></i></div>
-        @for (month of chart(); track month.date) {
-          <div class="chart-month">
-            <div class="bars">
-              <div class="bar income-bar" [style.height.%]="month.income / ceiling() * 100"
-                [title]="dateLabel(month.date, { month: 'long' }) + ' — доходы: ' + money(month.income, currency())"></div>
-              <div class="bar expense-bar" [style.height.%]="month.expense / ceiling() * 100"
-                [title]="dateLabel(month.date, { month: 'long' }) + ' — расходы: ' + money(month.expense, currency())"></div>
+      @if (!income() && !expense()) {
+        <p class="section-status">Нет операций за этот период</p>
+      } @else {
+        <div class="chart-scroll" tabindex="0" role="region" aria-label="Доходы и расходы по месяцам">
+          <div class="chart" [style.--chart-months]="chart().length">
+            <div class="graph-line" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            @for (month of chart(); track month.date) {
+              <div class="chart-month">
+                <div class="bars" aria-hidden="true">
+                  <div class="bar income-bar" [style.height.%]="month.income / ceiling() * 100"></div>
+                  <div class="bar expense-bar" [style.height.%]="month.expense / ceiling() * 100"></div>
+                </div>
+                <div class="chart-values">
+                  <span class="chart-month-label">{{ dateLabel(month.date, { month: 'short' }) }}</span>
+                  <strong class="chart-income" [attr.aria-label]="'Доходы: ' + money(month.income, currency())">+{{ money(month.income, currency()) }}</strong>
+                  <strong class="chart-expense" [attr.aria-label]="'Расходы: ' + money(month.expense, currency())">−{{ money(month.expense, currency()) }}</strong>
+                </div>
+              </div>
+            }
             </div>
-            <span>{{ dateLabel(month.date, { month: 'short' }) }}</span>
-          </div>
-        }
-        @if (!income() && !expense()) { <p class="chart-message">Нет операций за этот период</p> }
-      </div>
+        </div>
+      }
     }
   </section>
 </div>

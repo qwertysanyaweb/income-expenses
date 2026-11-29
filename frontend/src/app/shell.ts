@@ -24,9 +24,9 @@ export class Shell {
   readonly navigation = [
     { name: 'Обзор', icon: 'layout-dashboard', route: '/' },
     { name: 'Операции', icon: 'arrow-left-right', route: '/entries' },
+    { name: 'Вклады', icon: 'landmark', route: '/deposits' },
     { name: 'Карты', icon: 'credit-card', route: '/cards' },
     { name: 'Категории', icon: 'tags', route: '/categories' },
-    { name: 'Вклады', icon: 'landmark', route: '/deposits' },
   ];
 
   constructor() {

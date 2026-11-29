@@ -163,15 +163,19 @@
   .legend span { display: flex; align-items: center; gap: .28rem; }
   .legend i { width: .55rem; height: .55rem; border-radius: .19rem; background: var(--accent); }
   .legend span:nth-child(2) i { background: #ada3fa; }
-  .chart { height: 215px; position: relative; display: flex; gap: .35rem; margin: 1rem 1.25rem 1.2rem; }
-  .graph-line { position: absolute; inset: 0 0 24px; display: flex; flex-direction: column; justify-content: space-between; }
+  .chart-scroll { overflow-x: auto; margin: 1rem 1.25rem 1.2rem; padding-bottom: .4rem; }
+  .chart { position: relative; display: flex; gap: .45rem; min-width: calc(var(--chart-months) * 7.5rem); }
+  .graph-line { position: absolute; inset: 0 0 auto; height: 11rem; display: flex; flex-direction: column; justify-content: space-between; }
   .graph-line i { border-top: 1px dashed #e3e4f0; }
-  .chart-month { flex: 1; min-width: 0; align-items: center; display: grid; grid-template-rows: 1fr 24px; z-index: 1; text-align: center; }
-  .chart-month > span { font-size: .74rem; color: var(--muted); align-self: end; }
+  .chart-month { flex: 1; min-width: 0; display: grid; grid-template-rows: 11rem auto; z-index: 1; text-align: center; }
+  .chart-values { display: grid; gap: .3rem; padding: .55rem .12rem 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .chart-month-label { color: var(--muted); font-size: .86rem; }
+  .chart-values strong { font-size: .88rem; }
+  .chart-income { color: var(--accent-dark); }
+  .chart-expense { color: var(--text); }
   .bars { display: flex; height: 100%; align-items: end; justify-content: center; gap: 4px; }
-  .bar { width: min(30%, 24px); border-radius: .3rem .3rem 0 0; background: var(--accent); }
+  .bar { width: min(34%, 40px); border-radius: .35rem .35rem 0 0; background: var(--accent); }
   .expense-bar { background: #ada3fa; }
-  .chart-message { position: absolute; left: 50%; top: 43%; transform: translate(-50%, -50%); text-align: center; color: var(--muted); font-size: .84rem; background: var(--surface); padding: .2rem .4rem; z-index: 2; }
   .recent-list { list-style: none; margin: .8rem 1.25rem 1rem; padding: 0; }
   .recent-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; padding: .52rem 0; border-bottom: 1px solid var(--line); }
   .recent-list li:last-child { border: 0; }
@@ -385,7 +389,12 @@
 
 @layer components {
   .overview-chart { margin-bottom: 1.25rem; }
-  .overview-tabs { width: fit-content; margin-bottom: .95rem; }
+  .overview-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-bottom: 1rem; }
+  .overview-tabs button { min-height: 3.05rem; font-size: clamp(.95rem, 2.2vw, 1.12rem); font-weight: 600; }
+  .overview-card { padding: 1rem 1.1rem; }
+  .overview-card-info strong { font-size: 1.28rem; }
+  .recent-list li { padding: .72rem 0; }
+  .recent-list b { font-size: .95rem; }
   .month-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; padding: 1rem 1.25rem; }
   .month-card { border: 1px solid var(--line); border-radius: .75rem; padding: .75rem; min-width: 0; }
   .month-card h3 { text-transform: capitalize; }

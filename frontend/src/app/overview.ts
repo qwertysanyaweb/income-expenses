@@ -16,11 +16,11 @@ export class Overview {
   private readonly categories = signal<Category[]>([]);
   readonly recent = signal<Entry[]>([]);
   readonly tabs = [
-    { id: 'cards', label: 'Карты' },
-    { id: 'deposits', label: 'Вклады' },
     { id: 'recent', label: 'Операции' },
+    { id: 'deposits', label: 'Вклады' },
+    { id: 'cards', label: 'Карты' },
   ] as const;
-  readonly activeTab = signal<typeof this.tabs[number]['id']>('cards');
+  readonly activeTab = signal<typeof this.tabs[number]['id']>('recent');
   readonly cards = signal<Card[]>([]);
   readonly cardsLoading = signal(true);
   readonly cardsError = signal('');
