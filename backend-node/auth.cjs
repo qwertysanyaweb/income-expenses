@@ -112,7 +112,9 @@ function authRoutes(secret) {
   async function authenticate(run, body, lock = false) {
     const [email, password] = credentials(body);
     const [account] = await run('SELECT * FROM users WHERE email = ?' + (lock ? ' FOR UPDATE' : ''), [email]);
-    if (!await bcrypt.compare(password, account?.password_hash || fallbackHash) || !account) fail(401, 'Unauthorized');
+    // Spring Security's delegating encoder prefixes existing bcrypt hashes with {bcrypt}.
+    const hash = account?.password_hash.replace(/^\{bcrypt\}/, '') || fallbackHash;
+    if (!await bcrypt.compare(password, hash) || !account) fail(401, 'Unauthorized');
     return account;
   }
 

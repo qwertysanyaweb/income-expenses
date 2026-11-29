@@ -32,6 +32,14 @@ async function check() {
   await call('/auth/verify-email', 'POST', form);
   await call('/auth/verify-email', 'POST', form, 400);
   const login = await call('/auth/login', 'POST', { email, password });
+  const { db, query } = require('./db.cjs');
+  try {
+    await query("UPDATE users SET password_hash = CONCAT('{bcrypt}', password_hash) WHERE email = ?", [email]);
+  } finally {
+    await db.end();
+  }
+  const migratedLogin = await call('/auth/login', 'POST', { email, password });
+  assert.equal(migratedLogin.user.id, login.user.id);
   const session = await call('/auth/refresh', 'POST', { refreshToken: login.refreshToken });
   await call('/auth/refresh', 'POST', { refreshToken: login.refreshToken }, 401);
   access = session.accessToken;
