@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { Api, errorMessage } from './api';
-import { isNative, MobileServer } from './mobile';
 
 @Component({
   imports: [FormsModule, RouterLink, LucideAngularModule],
@@ -14,8 +13,6 @@ export class AuthPage {
   readonly view = input<'login' | 'register'>('login');
   readonly registering = computed(() => this.view() === 'register');
   readonly pending = signal(false);
-  readonly native = isNative;
-  readonly server = inject(MobileServer).address;
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');

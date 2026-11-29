@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { isNative, secureSession } from './mobile';
+import { isNative, mobileServer, secureSession } from './mobile';
 
 export type EntryKind = 'INCOME' | 'EXPENSE';
 export type DepositKind = 'FIXED' | 'REPLENISHABLE';
@@ -57,6 +57,12 @@ export class Api {
   async restoreMobileSession() {
     if (!isNative) return;
     try {
+      const serverKey = 'saldo.android.server';
+      if (localStorage.getItem(serverKey) !== mobileServer) {
+        await secureSession.clear();
+        localStorage.setItem(serverKey, mobileServer);
+        return;
+      }
       const { value } = await secureSession.read();
       this.current.set(this.parseSession(value ?? null));
     } catch {

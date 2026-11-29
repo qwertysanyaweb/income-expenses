@@ -19,9 +19,6 @@
       <span class="workspace-label"><span></span> Личные финансы</span>
       <div class="topbar-profile" [title]="user()?.email || ''">
         <span class="avatar">{{ initials() }}</span><span>{{ displayName() }}</span>
-        @if (native) {
-          <a class="icon-button" routerLink="/server" aria-label="Настройки сервера"><lucide-icon name="settings" /></a>
-        }
         <button type="button" class="icon-button mobile-logout" aria-label="Выйти" [disabled]="signingOut()"
           (click)="logout()"><lucide-icon name="log-out" /></button>
       </div>

@@ -7,11 +7,8 @@ const { transferRoutes } = require('./transfers.cjs');
 const { depositRoutes } = require('./deposits.cjs');
 
 const required = ['DB_NAME', 'DB_USER', 'DB_PASSWORD', 'JWT_SECRET', 'PUBLIC_URL', 'SMTP_HOST', 'SMTP_FROM'];
-for (const name of required) {
-  if (!process.env[name]) throw new Error('Missing setting ' + name);
-}
-const secret = Buffer.from(process.env.JWT_SECRET, 'base64');
-if (secret.length < 32) throw new Error('JWT_SECRET must contain at least 32 base64-encoded bytes');
+const missing = required.filter(name => !process.env[name]);
+const secret = Buffer.from(process.env.JWT_SECRET || '', 'base64');
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '64kb' }));
@@ -28,13 +25,18 @@ app.use('/api', (request, response, next) => {
   response.set('X-Content-Type-Options', 'nosniff');
   next();
 });
-app.get('/api/health', async (_request, response) => {
-  await query('SELECT 1 FROM users LIMIT 1');
-  response.json({ status: 'UP' });
-});
-app.use('/api/auth', authRoutes(secret));
-app.use('/api', authentication(secret), recordRoutes(), transferRoutes(), depositRoutes(),
-  (_request, response) => response.status(404).json({ message: 'Not found' }));
+if (missing.length || secret.length < 32) {
+  console.error('API configuration is incomplete', missing.join(', ') || 'invalid JWT_SECRET');
+  app.use('/api', (_request, response) => response.status(503).json({ message: 'Service unavailable' }));
+} else {
+  app.get('/api/health', async (_request, response) => {
+    await query('SELECT 1 FROM users LIMIT 1');
+    response.json({ status: 'UP' });
+  });
+  app.use('/api/auth', authRoutes(secret));
+  app.use('/api', authentication(secret), recordRoutes(), transferRoutes(), depositRoutes(),
+    (_request, response) => response.status(404).json({ message: 'Not found' }));
+}
 const frontend = join(__dirname, '../frontend/dist/saldo/browser');
 app.use(express.static(frontend, { index: false }));
 app.get('/{*path}', (_request, response) => response.sendFile(join(frontend, 'index.html')));

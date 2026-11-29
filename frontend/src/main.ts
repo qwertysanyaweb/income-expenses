@@ -5,7 +5,7 @@ import { CanActivateFn, Router, RouterOutlet, Routes, provideRouter, withCompone
 import {
   Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, CreditCard,
   Eye, EyeOff, Inbox, KeyRound, Landmark, LayoutDashboard, LogOut, LucideAngularModule, Mail, Pencil,
-  Plus, Search, Settings, SlidersHorizontal, Tags, Trash2, TrendingUp, Upload, UserRoundPlus, Wallet, X
+  Plus, Search, SlidersHorizontal, Tags, Trash2, TrendingUp, Upload, UserRoundPlus, Wallet, X
 } from 'lucide-angular';
 import { App as NativeApp } from '@capacitor/app';
 import { Api } from './app/api';
@@ -17,8 +17,6 @@ const authenticated: CanActivateFn = () => !!inject(Api).session() || inject(Rou
 const guest: CanActivateFn = () => !inject(Api).session() || inject(Router).createUrlTree(['/']);
 
 const routes: Routes = [
-  { path: 'server', canActivate: [() => isNative || inject(Router).createUrlTree(['/login'])],
-    loadComponent: () => import('./app/server-settings').then(module => module.ServerSettings) },
   { path: 'verify-email', loadComponent: () => import('./app/verify-email').then(module => module.VerifyEmail) },
   { path: 'login', component: AuthPage, canActivate: [guest], data: { view: 'login' } },
   { path: 'register', component: AuthPage, canActivate: [guest], data: { view: 'register' } },
@@ -66,7 +64,7 @@ bootstrapApplication(App, {
     provideRouter(routes, withComponentInputBinding()),
     importProvidersFrom(LucideAngularModule.pick({
       Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, CreditCard,
-      Eye, EyeOff, Inbox, KeyRound, Landmark, LayoutDashboard, LogOut, Mail, Pencil, Plus, Search, Settings, SlidersHorizontal,
+      Eye, EyeOff, Inbox, KeyRound, Landmark, LayoutDashboard, LogOut, Mail, Pencil, Plus, Search, SlidersHorizontal,
       Tags, Trash2, TrendingUp, Upload, UserRoundPlus, Wallet, X
     })),
   ]

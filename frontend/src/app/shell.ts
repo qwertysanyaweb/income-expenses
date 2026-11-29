@@ -20,7 +20,6 @@ export class Shell {
   readonly initials = computed(() => this.displayName().split(/[\s@]+/).slice(0, 2)
     .map(part => part.charAt(0).toUpperCase()).join(''));
   readonly signingOut = signal(false);
-  readonly native = isNative;
   readonly error = signal('');
   readonly navigation = [
     { name: 'Обзор', icon: 'layout-dashboard', route: '/' },

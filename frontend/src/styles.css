@@ -346,7 +346,6 @@
 
 @layer components {
   .mobile-add { display: none; }
-  .mobile-server-link { margin-bottom: .9rem; }
   .verification-card form.wide { width: 100%; }
 }
 

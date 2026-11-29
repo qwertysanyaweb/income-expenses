@@ -16,11 +16,6 @@
   </section>
   <section class="auth-form-pane">
     <div class="auth-form-wrap">
-      @if (native) {
-        <a class="button secondary mobile-server-link" routerLink="/server"><lucide-icon name="settings" />
-          {{ server() ? 'Сменить сервер' : 'Подключить сервер' }}
-        </a>
-      }
       @if (pending()) {
         <span class="icon-tile large"><lucide-icon name="mail" /></span>
         <h2>Проверьте почту</h2>
@@ -49,7 +44,7 @@
             </span>
           </div>
           @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
-          <button type="submit" class="button primary wide" [disabled]="busy() || (native && !server())">
+          <button type="submit" class="button primary wide" [disabled]="busy()">
             {{ busy() ? 'Подождите…' : registering() ? 'Зарегистрироваться' : 'Войти' }}
             <lucide-icon name="arrow-right" />
           </button>
