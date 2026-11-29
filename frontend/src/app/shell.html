@@ -1,0 +1,34 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/"><span class="brand-mark"><lucide-icon name="wallet" /></span> Saldo</a>
+    <nav aria-label="Разделы">
+      @for (item of navigation; track item.route) {
+        <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.route === '/' }"
+          ariaCurrentWhenActive="page"><lucide-icon [name]="item.icon" /> <span>{{ item.name }}</span></a>
+      }
+    </nav>
+    <div class="sidebar-profile">
+      <span class="avatar">{{ initials() }}</span>
+      <div><strong>{{ displayName() }}</strong><small>{{ user()?.email }}</small></div>
+      <button type="button" class="icon-button" aria-label="Выйти" title="Выйти" [disabled]="signingOut()"
+        (click)="logout()"><lucide-icon name="log-out" /></button>
+    </div>
+  </aside>
+  <div class="app-main">
+    <header class="topbar">
+      <span class="workspace-label"><span></span> Личные финансы</span>
+      <div class="topbar-profile" [title]="user()?.email || ''">
+        <span class="avatar">{{ initials() }}</span><span>{{ displayName() }}</span>
+        @if (native) {
+          <a class="icon-button" routerLink="/server" aria-label="Настройки сервера"><lucide-icon name="settings" /></a>
+        }
+        <button type="button" class="icon-button mobile-logout" aria-label="Выйти" [disabled]="signingOut()"
+          (click)="logout()"><lucide-icon name="log-out" /></button>
+      </div>
+    </header>
+    <main class="workspace">
+      @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+      <router-outlet />
+    </main>
+  </div>
+</div>

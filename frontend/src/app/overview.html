@@ -1,0 +1,114 @@
+<div class="page-heading">
+  <div><p class="heading-date"><lucide-icon name="calendar-days" /> {{ today }}</p>
+    <h1>Обзор</h1><p class="muted">Доходы, расходы и остаток за выбранный период.</p></div>
+  <a class="button primary overview-add" routerLink="/entries" [queryParams]="{ new: 'true' }"><lucide-icon name="plus" /> Новая операция</a>
+</div>
+@if (error()) { <p class="alert" role="alert">{{ error() }} <button class="text-button" (click)="load()">Повторить</button></p> }
+<a class="button primary mobile-add" routerLink="/entries" [queryParams]="{ new: 'true' }" aria-label="Новая операция">
+  <lucide-icon name="plus" />
+</a>
+<section class="overview-cards" aria-labelledby="overview-cards-title">
+  <div class="dashboard-toolbar">
+    <h2 id="overview-cards-title">Карты и остатки</h2>
+    <a class="text-button" routerLink="/cards">Все карты <lucide-icon name="arrow-right" /></a>
+  </div>
+  @if (cardsLoading()) {
+    <p class="panel section-status" role="status">Загрузка остатков…</p>
+  } @else if (cardsError()) {
+    <p class="alert" role="alert">{{ cardsError() }}
+      <button class="text-button" type="button" (click)="loadCards()">Повторить</button>
+    </p>
+  } @else if (!cards().length) {
+    <div class="panel overview-cards-empty">
+      <span class="icon-tile"><lucide-icon name="credit-card" /></span>
+      <p class="muted">Добавьте карту, чтобы видеть её остаток здесь.</p>
+      <a class="button secondary" routerLink="/cards">Перейти к картам</a>
+    </div>
+  } @else {
+    <ul class="overview-card-list">
+      @for (card of cards(); track card.id) {
+        <li>
+          <a class="panel overview-card" routerLink="/entries" [queryParams]="{ cardId: card.id }">
+            <span class="icon-tile"><lucide-icon name="credit-card" /></span>
+            <span class="overview-card-info">
+              <span>{{ card.name }}</span>
+              <strong>{{ money(card.balance, card.currency) }}</strong>
+              @if (card.frozen) { <small>Заморожена</small> }
+              @if (card.expiresOn && daysToExpiry(card.expiresOn) <= 30) {
+                <small class="danger-text">{{ expiryLabel(card.expiresOn) }}</small>
+              }
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+</section>
+<div class="dashboard-toolbar">
+  <h2>Движение средств</h2>
+  <div class="toolbar-controls">
+    <select aria-label="Валюта обзора" [ngModel]="currency()" (ngModelChange)="currency.set($event)">
+      @for (option of currencies(); track option) { <option [value]="option">{{ option }}</option> }
+    </select>
+    <select aria-label="Период обзора" [ngModel]="period()" (ngModelChange)="period.set($event)">
+      <option [ngValue]="1">Этот месяц</option><option [ngValue]="3">3 месяца</option><option [ngValue]="6">6 месяцев</option>
+    </select>
+  </div>
+</div>
+<div class="stats-grid" [attr.aria-busy]="loading()">
+  <article class="stat-card balance-card"><span class="stat-icon"><lucide-icon name="wallet" /></span>
+    <p>Остаток за период</p><strong>{{ loading() || error() ? '—' : money(income() - expense(), currency()) }}</strong>
+  </article>
+  <article class="stat-card"><span class="stat-icon income-tone"><lucide-icon name="arrow-down-left" /></span>
+    <p>Доходы</p><strong>{{ loading() || error() ? '—' : money(income(), currency()) }}</strong>
+  </article>
+  <article class="stat-card"><span class="stat-icon expense-tone"><lucide-icon name="arrow-up-right" /></span>
+    <p>Расходы</p><strong>{{ loading() || error() ? '—' : money(expense(), currency()) }}</strong>
+  </article>
+</div>
+<div class="dashboard-grid">
+  <section class="panel chart-panel">
+    <div class="panel-heading"><div><h2>По месяцам</h2><p>Доходы и расходы в {{ currency() }}</p></div>
+      <div class="legend"><span><i></i> Доходы</span><span><i></i> Расходы</span></div>
+    </div>
+    @if (loading()) { <p class="section-status" role="status">Загрузка…</p> }
+    @else if (!error()) {
+      <div class="chart" [class.chart-empty]="!income() && !expense()" aria-label="Доходы и расходы по месяцам">
+        <div class="graph-line"><i></i><i></i><i></i><i></i></div>
+        @for (month of chart(); track month.date) {
+          <div class="chart-month">
+            <div class="bars">
+              <div class="bar income-bar" [style.height.%]="month.income / ceiling() * 100"
+                [title]="dateLabel(month.date, { month: 'long' }) + ' — доходы: ' + money(month.income, currency())"></div>
+              <div class="bar expense-bar" [style.height.%]="month.expense / ceiling() * 100"
+                [title]="dateLabel(month.date, { month: 'long' }) + ' — расходы: ' + money(month.expense, currency())"></div>
+            </div>
+            <span>{{ dateLabel(month.date, { month: 'short' }) }}</span>
+          </div>
+        }
+        @if (!income() && !expense()) { <p class="chart-message">Нет операций за этот период</p> }
+      </div>
+    }
+  </section>
+  <section class="panel recent-panel">
+    <div class="panel-heading"><div><h2>Последние операции</h2><p>Недавние доходы и расходы</p></div>
+      <a class="text-button" routerLink="/entries">Все <lucide-icon name="arrow-right" /></a>
+    </div>
+    @if (loading()) { <p class="section-status" role="status">Загрузка…</p> }
+    @else if (!error() && !recent().length) {
+      <saldo-empty icon="arrow-left-right" title="Пока нет операций" detail="Добавьте первый доход или расход.">
+        <a class="button secondary" routerLink="/entries" [queryParams]="{ new: 'true' }"><lucide-icon name="plus" /> Добавить</a>
+      </saldo-empty>
+    } @else {
+      <ul class="recent-list">
+        @for (entry of recent(); track entry.id) {
+          <li><span class="stat-icon" [class.income-tone]="entry.kind === 'INCOME'" [class.expense-tone]="entry.kind === 'EXPENSE'">
+              <lucide-icon [name]="entry.kind === 'INCOME' ? 'arrow-down-left' : 'arrow-up-right'" /></span>
+            <div><strong>{{ entry.description || categoryName(entry) }}</strong><small>{{ dateLabel(entry.occurredOn) }}</small></div>
+            <b [class.income-text]="entry.kind === 'INCOME'">{{ entry.kind === 'INCOME' ? '+' : '−' }}{{ money(entry.amount, entry.currency) }}</b>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>

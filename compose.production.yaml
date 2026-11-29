@@ -1,0 +1,28 @@
+services:
+  db:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    environment:
+      PUBLIC_APP_URL: https://${SALDO_DOMAIN:?Set SALDO_DOMAIN}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+  frontend:
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SALDO_DOMAIN: ${SALDO_DOMAIN:?Set SALDO_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+volumes:
+  caddy-data:
+  caddy-config:

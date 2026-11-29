@@ -1,0 +1,94 @@
+<a class="text-button back-link" routerLink="/entries"><lucide-icon name="chevron-left" /> К операциям</a>
+<div class="page-heading">
+  <div><h1>Переводы</h1><p class="muted">Записывайте совершённые переводы и комиссии.</p></div>
+  <button class="button primary" type="button" (click)="open()"><lucide-icon name="plus" /> Новый перевод</button>
+</div>
+<section class="panel data-panel">
+  <form class="filters category-filters" ngNativeValidate (ngSubmit)="load()">
+    <label>Тип<select name="kind" [(ngModel)]="filters.kind">
+      <option value="">Все типы</option>
+      <option value="INTERNAL">Между своими картами</option>
+      <option value="OUTGOING">Другому человеку</option>
+      <option value="INCOMING">От другого человека</option>
+    </select></label>
+    <label>Валюта<input name="currency" [(ngModel)]="filters.currency" pattern="[A-Za-z]{3}" maxlength="3" placeholder="Все валюты"></label>
+    <label>Сортировать<select name="sort" [(ngModel)]="filters.sort"><option value="occurredOn">По дате</option>
+      <option value="amount">По сумме</option><option value="fee">По комиссии</option></select></label>
+    <label>Порядок<select name="direction" [(ngModel)]="filters.direction">
+      <option value="desc">По убыванию</option><option value="asc">По возрастанию</option></select></label>
+    <div class="filter-actions"><button class="button primary" type="submit">Применить</button></div>
+  </form>
+  @if (list.error()) {
+    <p class="inline-alert alert" role="alert">{{ list.error() }} <button class="text-button" type="button" (click)="load()">Повторить</button></p>
+  } @else if (list.loading()) {
+    <p class="section-status" role="status">Загрузка…</p>
+  } @else if (!list.data().items.length) {
+    <saldo-empty icon="arrow-left-right" title="Переводы не найдены" detail="Добавьте перевод или измените фильтры." />
+  } @else {
+    <div class="deposit-grid card-grid">
+      @for (item of list.data().items; track item.id) {
+        <article class="deposit-card">
+          <div class="deposit-card-top"><span class="icon-tile"><lucide-icon name="arrow-left-right" /></span>
+            <button class="icon-button danger-text" type="button" aria-label="Удалить перевод" (click)="openDelete(item)"><lucide-icon name="trash-2" /></button></div>
+          <h3>{{ item.fromCardName || item.counterparty }} → {{ item.toCardName || item.counterparty }}</h3>
+          <small>{{ names[item.kind] }} · {{ dateLabel(item.occurredOn) }}</small>
+          <strong>{{ money(item.amount, item.currency) }}</strong>
+          <p>Комиссия {{ item.feePercent }}% · {{ money(item.fee, item.currency) }}</p>
+        </article>
+      }
+    </div>
+    <saldo-pagination [total]="list.data().totalElements" [page]="list.data().page" [size]="list.data().size"
+      [busy]="list.loading()" (change)="load($event)" />
+  }
+</section>
+
+@if (modal() === 'form') {
+  <saldo-modal title="Записать перевод" [busy]="busy()" (dismiss)="modal.set(null)">
+    <form class="form-grid" ngNativeValidate (ngSubmit)="create()">
+      <label class="full">Тип перевода<select name="kind" [ngModel]="form.kind" (ngModelChange)="changeKind($event)">
+        <option value="INTERNAL">Между своими картами</option>
+        <option value="OUTGOING">Другому человеку</option>
+        <option value="INCOMING">От другого человека</option>
+      </select></label>
+      @if (cardsError()) { <p class="alert full" role="alert">{{ cardsError() }} <button class="text-button" type="button" (click)="loadCards()">Повторить</button></p> }
+      @if (form.kind !== 'INCOMING') {
+        <label class="full">Карта списания<select name="fromCardId" [ngModel]="form.fromCardId" (ngModelChange)="chooseSource($event)" required>
+          <option value="">Выберите карту</option>
+          @for (card of cards(); track card.id) { <option [value]="card.id">{{ card.name }} · {{ money(card.balance, card.currency) }}</option> }
+        </select></label>
+      }
+      @if (form.kind !== 'OUTGOING') {
+        <label class="full">Карта зачисления<select name="toCardId" [(ngModel)]="form.toCardId" required>
+          <option value="">Выберите карту</option>
+          @for (card of destinations(); track card.id) { <option [value]="card.id">{{ card.name }} · {{ card.currency }}</option> }
+        </select></label>
+      }
+      @if (form.kind !== 'INTERNAL') {
+        <label class="full">{{ form.kind === 'OUTGOING' ? 'Кому' : 'От кого' }}
+          <input name="counterparty" [(ngModel)]="form.counterparty" maxlength="100" placeholder="Имя или подпись" required>
+        </label>
+      }
+      <label>Сумма<input type="number" name="amount" [(ngModel)]="form.amount" min="0.01" step="0.01" required></label>
+      <label>Комиссия, %<input type="number" name="feePercent" [(ngModel)]="form.feePercent" min="0" max="100" step="0.0001" required></label>
+      @if (form.amount && currency) {
+        <p class="muted full">Комиссия {{ money(fee, currency) }} ·
+          {{ form.kind === 'INCOMING' ? 'К зачислению ' + money(form.amount - fee, currency) : 'К списанию ' + money(form.amount + fee, currency) }}
+        </p>
+      }
+      <label class="full">Дата<input type="date" name="occurredOn" [(ngModel)]="form.occurredOn" required></label>
+      @if (error()) { <p class="alert full" role="alert">{{ error() }}</p> }
+      <div class="form-actions full">
+        <button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button class="button primary" type="submit" [disabled]="busy() || !currency">Сохранить</button>
+      </div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'delete') {
+  <saldo-modal title="Удалить перевод?" [busy]="busy()" (dismiss)="modal.set(null)">
+    <p class="muted">Связанные записи будут удалены, остатки карт в Saldo пересчитаются.</p>
+    @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+    <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+      <button class="button danger" type="button" [disabled]="busy()" (click)="remove()">Удалить</button></div>
+  </saldo-modal>
+}

@@ -1,0 +1,116 @@
+<div class="page-heading">
+  <div><h1>Операции</h1><p class="muted">Учитывайте доходы и расходы в одном месте.</p></div>
+  <div class="card-actions">
+    <a class="button secondary" routerLink="/transfers"><lucide-icon name="arrow-left-right" /> Переводы</a>
+    <button class="button primary" type="button" (click)="open()"><lucide-icon name="plus" /> Новая операция</button>
+  </div>
+</div>
+<section class="panel data-panel">
+  <div class="list-toolbar">
+    <div class="segments" aria-label="Тип операции">
+      <button type="button" [class.selected]="filterKind() === ''" [attr.aria-pressed]="filterKind() === ''" (click)="chooseKind('')">Все</button>
+      <button type="button" [class.selected]="filterKind() === 'INCOME'" [attr.aria-pressed]="filterKind() === 'INCOME'" (click)="chooseKind('INCOME')">Доходы</button>
+      <button type="button" [class.selected]="filterKind() === 'EXPENSE'" [attr.aria-pressed]="filterKind() === 'EXPENSE'" (click)="chooseKind('EXPENSE')">Расходы</button>
+    </div>
+    <button class="button secondary" type="button" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+      <lucide-icon name="sliders-horizontal" /> Фильтры
+    </button>
+  </div>
+  @if (filtersOpen()) {
+    <form class="filters" ngNativeValidate (ngSubmit)="load()">
+      <label>Категория<select name="category" [(ngModel)]="filters.categoryId"><option value="">Все</option>
+        @for (category of categories(); track category.id) {
+          @if (!filterKind() || category.kind === filterKind()) { <option [value]="category.id">{{ category.name }}</option> }
+        }
+      </select></label>
+      <label>Карта<select name="filterCard" [(ngModel)]="filters.cardId"><option value="">Все</option>
+        @for (card of cards(); track card.id) { <option [value]="card.id">{{ card.name }}</option> }
+      </select></label>
+      <label>Валюта<input name="currency" [(ngModel)]="filters.currency" pattern="[A-Za-z]{3}" maxlength="3" placeholder="UZS"></label>
+      <label>Дата с<input type="date" name="from" [(ngModel)]="filters.from"></label>
+      <label>Дата по<input type="date" name="to" [(ngModel)]="filters.to" [min]="filters.from"></label>
+      <label>Сумма от<input type="number" name="minAmount" [(ngModel)]="filters.minAmount" min="0" step="0.01"></label>
+      <label>Сумма до<input type="number" name="maxAmount" [(ngModel)]="filters.maxAmount" [min]="filters.minAmount ?? 0" step="0.01"></label>
+      <label>Сортировать<select name="sort" [(ngModel)]="filters.sort">
+        <option value="occurredOn">По дате</option><option value="amount">По сумме</option><option value="kind">По типу</option>
+        <option value="currency">По валюте</option><option value="description">По описанию</option>
+      </select></label>
+      <label>Порядок<select name="direction" [(ngModel)]="filters.direction">
+        <option value="desc">По убыванию</option><option value="asc">По возрастанию</option>
+      </select></label>
+      <div class="filter-actions"><button class="button secondary" type="button" (click)="reset()">Сбросить</button><button class="button primary" type="submit">Применить</button></div>
+    </form>
+  }
+  @if (cardsError()) { <p class="inline-alert alert" role="alert">{{ cardsError() }} <button class="text-button" (click)="loadCards()">Загрузить карты</button></p> }
+  @if (categoriesError()) { <p class="inline-alert alert" role="alert">{{ categoriesError() }} <button class="text-button" (click)="loadCategories()">Загрузить категории</button></p> }
+  @if (list.error()) { <p class="inline-alert alert" role="alert">{{ list.error() }} <button class="text-button" (click)="load()">Повторить</button></p> }
+  @else if (list.loading()) { <p class="section-status" role="status">Загрузка…</p> }
+  @else if (!list.data().items.length) {
+    <saldo-empty icon="arrow-left-right" title="Операции не найдены" detail="Добавьте операцию или измените фильтры.">
+      <button type="button" class="button secondary" (click)="open()"><lucide-icon name="plus" /> Добавить операцию</button>
+    </saldo-empty>
+  } @else {
+    <div class="table-wrap">
+      <table class="entries-table">
+        <thead><tr><th>Операция</th><th>Категория</th><th>Карта</th><th>Дата</th><th class="number-cell">Сумма</th><th><span class="sr-only">Действия</span></th></tr></thead>
+        <tbody>
+          @for (entry of list.data().items; track entry.id) {
+            <tr>
+              <td><div class="entry-title"><span class="stat-icon" [class.income-tone]="entry.kind === 'INCOME'" [class.expense-tone]="entry.kind === 'EXPENSE'">
+                <lucide-icon [name]="entry.kind === 'INCOME' ? 'arrow-down-left' : 'arrow-up-right'" /></span>
+                <strong>{{ entry.description || (entry.kind === 'INCOME' ? 'Доход' : 'Расход') }}</strong></div></td>
+              <td>{{ categoriesById().get(entry.categoryId || '') || 'Без категории' }}</td>
+              <td>{{ cardsById().get(entry.cardId || '')?.name || '—' }}</td>
+              <td>{{ dateLabel(entry.occurredOn) }}</td>
+              <td class="number-cell" [class.income-text]="entry.kind === 'INCOME'"><strong>{{ entry.kind === 'INCOME' ? '+' : '−' }}{{ money(entry.amount, entry.currency) }}</strong></td>
+              <td><div class="row-actions">
+                @if (entry.transferId) {
+                  <a class="text-button" routerLink="/transfers">Перевод</a>
+                } @else {
+                <button type="button" class="icon-button" title="Редактировать" aria-label="Редактировать операцию" (click)="open(entry)"><lucide-icon name="pencil" /></button>
+                <button type="button" class="icon-button danger-text" title="Удалить" aria-label="Удалить операцию" (click)="confirmDelete(entry)"><lucide-icon name="trash-2" /></button>
+                }
+              </div></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <saldo-pagination [total]="list.data().totalElements" [page]="list.data().page" [size]="list.data().size"
+      [busy]="list.loading()" (change)="load($event)" />
+  }
+</section>
+
+@if (modal() === 'form') {
+  <saldo-modal [title]="editing() ? 'Редактировать операцию' : 'Новая операция'" [busy]="saving()" (dismiss)="modal.set(null)">
+    <form class="form-grid" ngNativeValidate (ngSubmit)="save()">
+      <label>Тип<select name="kind" [ngModel]="form.kind" (ngModelChange)="changeKind($event)">
+        <option value="EXPENSE">Расход</option><option value="INCOME">Доход</option></select></label>
+      <label>Категория<select name="categoryId" [(ngModel)]="form.categoryId"><option value="">Без категории</option>
+        @for (category of categories(); track category.id) {
+          @if (category.kind === form.kind) { <option [value]="category.id">{{ category.name }}</option> }
+        }
+      </select></label>
+      <label class="full">Карта<select name="cardId" [ngModel]="form.cardId" (ngModelChange)="changeCard($event)">
+        <option value="">Без карты</option>
+        @for (card of cards(); track card.id) { <option [value]="card.id" [disabled]="card.frozen">{{ card.name }} · {{ card.currency }}{{ card.frozen ? ' · заморожена' : '' }}</option> }
+      </select></label>
+      <label>Сумма<input type="number" name="amount" min="0.01" step="0.01" [(ngModel)]="form.amount" required></label>
+      <label>Валюта<input name="currency" pattern="[A-Za-z]{3}" maxlength="3" list="entry-currencies" [(ngModel)]="form.currency" [readOnly]="!!form.cardId" required>
+        <datalist id="entry-currencies"><option value="UZS"><option value="USD"><option value="EUR"><option value="RUB"></datalist></label>
+      <label class="full">Дата<input type="date" name="occurredOn" [(ngModel)]="form.occurredOn" required></label>
+      <label class="full">Описание <textarea name="description" rows="3" maxlength="500" [(ngModel)]="form.description" placeholder="Например, продукты на неделю"></textarea></label>
+      @if (actionError()) { <p class="alert full" role="alert">{{ actionError() }}</p> }
+      <div class="form-actions full"><button type="button" class="button secondary" [disabled]="saving()" (click)="modal.set(null)">Отмена</button>
+        <button class="button primary" type="submit" [disabled]="saving()">{{ saving() ? 'Сохраняем…' : 'Сохранить' }}</button></div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'delete') {
+  <saldo-modal title="Удалить операцию?" [busy]="saving()" (dismiss)="modal.set(null)">
+    <p class="muted">Операция будет удалена из списка и сводки.</p>
+    @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
+    <div class="form-actions"><button class="button secondary" type="button" [disabled]="saving()" (click)="modal.set(null)">Отмена</button>
+      <button class="button danger" type="button" [disabled]="saving()" (click)="remove()">Удалить</button></div>
+  </saldo-modal>
+}

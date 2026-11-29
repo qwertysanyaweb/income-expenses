@@ -1,0 +1,82 @@
+<div class="page-heading">
+  <div><h1>Категории</h1><p class="muted">Группируйте доходы и расходы и добавляйте изображения.</p></div>
+  <button class="button primary" type="button" (click)="open('form')"><lucide-icon name="plus" /> Новая категория</button>
+</div>
+
+<section class="panel data-panel">
+  <form class="filters category-filters" ngNativeValidate (ngSubmit)="load()">
+    <label>Название<span class="search-field"><lucide-icon name="search" /><input name="name" [(ngModel)]="filters.name" placeholder="Поиск"></span></label>
+    <label>Тип<select name="kind" [(ngModel)]="filters.kind">
+      <option value="">Все</option><option value="EXPENSE">Расходы</option><option value="INCOME">Доходы</option>
+    </select></label>
+    <label>Сортировать<select name="sort" [(ngModel)]="filters.sort">
+      <option value="name">По названию</option><option value="kind">По типу</option>
+    </select></label>
+    <label>Порядок<select name="direction" [(ngModel)]="filters.direction">
+      <option value="asc">По возрастанию</option><option value="desc">По убыванию</option>
+    </select></label>
+    <div class="filter-actions"><button type="button" class="button secondary" (click)="reset()">Сбросить</button>
+      <button type="submit" class="button primary">Применить</button></div>
+  </form>
+  @if (list.error()) { <p class="inline-alert alert" role="alert">{{ list.error() }} <button class="text-button" (click)="load()">Повторить</button></p> }
+  @else if (list.loading()) { <p class="section-status" role="status">Загрузка…</p> }
+  @else if (!list.data().items.length) {
+    <saldo-empty icon="tags" title="Категории не найдены" detail="Создайте категорию или измените фильтры.">
+      <button class="button secondary" type="button" (click)="open('form')"><lucide-icon name="plus" /> Создать категорию</button>
+    </saldo-empty>
+  } @else {
+    <div class="category-grid">
+      @for (category of list.data().items; track category.id) {
+        <article class="category-card">
+          <saldo-category-image [category]="category" />
+          <div class="category-name"><strong>{{ category.name }}</strong><small>{{ category.kind === 'INCOME' ? 'Доходы' : 'Расходы' }}</small></div>
+          <div class="row-actions">
+            <button type="button" class="icon-button" title="Изображение" aria-label="Изображение категории" (click)="open('image', category)"><lucide-icon name="upload" /></button>
+            <button type="button" class="icon-button" title="Переименовать" aria-label="Переименовать категорию" (click)="open('form', category)"><lucide-icon name="pencil" /></button>
+            <button type="button" class="icon-button danger-text" title="Удалить" aria-label="Удалить категорию" (click)="open('delete', category)"><lucide-icon name="trash-2" /></button>
+          </div>
+        </article>
+      }
+    </div>
+    <saldo-pagination [total]="list.data().totalElements" [page]="list.data().page" [size]="list.data().size"
+      [busy]="list.loading()" (change)="load($event)" />
+  }
+</section>
+
+@if (modal() === 'form') {
+  <saldo-modal [title]="selected() ? 'Переименовать категорию' : 'Новая категория'" [busy]="busy()" (dismiss)="modal.set(null)">
+    <form class="stacked-form" ngNativeValidate (ngSubmit)="save()">
+      <label>Название<input name="name" [(ngModel)]="name" placeholder="Например, продукты" maxlength="100" required></label>
+      @if (!selected()) {
+        <label>Тип<select name="kind" [(ngModel)]="kind">
+          <option value="EXPENSE">Расходы</option><option value="INCOME">Доходы</option>
+        </select></label>
+      }
+      @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+      <div class="form-actions"><button type="button" class="button secondary" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button type="submit" class="button primary" [disabled]="busy()">Сохранить</button></div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'image' && selected(); as category) {
+  <saldo-modal title="Изображение категории" [busy]="busy()" (dismiss)="modal.set(null)">
+    <form class="stacked-form" ngNativeValidate (ngSubmit)="upload()">
+      <div class="image-context"><saldo-category-image [category]="category" /><strong>{{ category.name }}</strong></div>
+      <label>Файл PNG или JPEG<input type="file" accept="image/png,image/jpeg" required (change)="chooseFile($event)"></label>
+      <p class="muted">До 2 МБ и 2048 × 2048 пикселей.</p>
+      @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+      <div class="form-actions">
+        @if (category.hasImage) { <button type="button" class="button secondary danger-text" [disabled]="busy()" (click)="remove(true)">Удалить изображение</button> }
+        <button type="submit" class="button primary" [disabled]="busy() || !file()">Загрузить</button>
+      </div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'delete') {
+  <saldo-modal title="Удалить категорию?" [busy]="busy()" (dismiss)="modal.set(null)">
+    <p class="muted">Связанные операции сохранятся без категории.</p>
+    @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+    <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+      <button class="button danger" type="button" [disabled]="busy()" (click)="remove()">Удалить</button></div>
+  </saldo-modal>
+}

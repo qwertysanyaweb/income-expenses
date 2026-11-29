@@ -1,0 +1,64 @@
+<main class="auth-layout">
+  <section class="auth-story">
+    <a class="brand" routerLink="/"><span class="brand-mark"><lucide-icon name="wallet" /></span> Saldo</a>
+    <div class="story-inner">
+      <h1>Личные финансы<br>под контролем</h1>
+      <p>Ведите доходы и расходы, управляйте категориями и рассчитывайте проценты по вкладам.</p>
+      <div class="story-art" aria-hidden="true">
+        <div class="art-card">
+          <span><lucide-icon name="activity" /></span>
+          <div class="art-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="art-float"><lucide-icon name="trending-up" /></div>
+      </div>
+    </div>
+    <span class="auth-footer">Saldo · Личные финансы</span>
+  </section>
+  <section class="auth-form-pane">
+    <div class="auth-form-wrap">
+      @if (native) {
+        <a class="button secondary mobile-server-link" routerLink="/server"><lucide-icon name="settings" />
+          {{ server() ? 'Сменить сервер' : 'Подключить сервер' }}
+        </a>
+      }
+      @if (pending()) {
+        <span class="icon-tile large"><lucide-icon name="mail" /></span>
+        <h2>Проверьте почту</h2>
+        <p class="muted">Письмо для подтверждения отправлено на <strong>{{ email }}</strong>.</p>
+        <p class="muted">Откройте ссылку из письма, подтвердите адрес и вернитесь ко входу.</p>
+        @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+        @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+        <button class="button primary wide" type="button" [disabled]="busy()" (click)="backToLogin()">Перейти ко входу</button>
+        <button class="button secondary wide" type="button" [disabled]="busy()" (click)="resend()">Отправить письмо снова</button>
+      } @else {
+        <span class="icon-tile large"><lucide-icon [name]="registering() ? 'user-round-plus' : 'key-round'" /></span>
+        <h2>{{ registering() ? 'Создайте аккаунт' : 'Войдите в Saldo' }}</h2>
+        <p class="muted">{{ registering() ? 'Для регистрации понадобится e-mail.' : 'Откройте свой финансовый кабинет.' }}</p>
+        <form class="stacked-form" ngNativeValidate (ngSubmit)="submit()">
+          @if (registering()) {
+            <label>ФИО<input name="fullName" [(ngModel)]="fullName" autocomplete="name" placeholder="Иванов Иван Иванович" required maxlength="160"></label>
+          }
+          <label>E-mail<input type="email" name="email" [(ngModel)]="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required></label>
+          <div class="password-group"><label for="auth-password">Пароль</label>
+            <span class="password-field">
+              <input id="auth-password" [type]="showPassword() ? 'text' : 'password'" name="password" [(ngModel)]="password"
+                [autocomplete]="registering() ? 'new-password' : 'current-password'" placeholder="Минимум 8 символов"
+                required minlength="8" maxlength="72">
+              <button type="button" class="icon-button" [attr.aria-label]="showPassword() ? 'Скрыть пароль' : 'Показать пароль'"
+                (click)="showPassword.set(!showPassword())"><lucide-icon [name]="showPassword() ? 'eye-off' : 'eye'" /></button>
+            </span>
+          </div>
+          @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+          <button type="submit" class="button primary wide" [disabled]="busy() || (native && !server())">
+            {{ busy() ? 'Подождите…' : registering() ? 'Зарегистрироваться' : 'Войти' }}
+            <lucide-icon name="arrow-right" />
+          </button>
+        </form>
+        <p class="auth-switch">
+          {{ registering() ? 'Уже есть аккаунт?' : 'Впервые в Saldo?' }}
+          <a [routerLink]="registering() ? '/login' : '/register'">{{ registering() ? 'Войти' : 'Создать аккаунт' }}</a>
+        </p>
+      }
+    </div>
+  </section>
+</main>

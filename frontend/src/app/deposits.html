@@ -1,0 +1,108 @@
+<div class="page-heading">
+  <div><h1>Вклады</h1><p class="muted">Управляйте вкладами, пополнениями и расчётом процентов.</p></div>
+  <button class="button primary" type="button" (click)="open('form')"><lucide-icon name="plus" /> Новый вклад</button>
+</div>
+
+<section class="panel data-panel">
+  <div class="list-toolbar">
+    <h2>Мои вклады</h2>
+    <button type="button" class="button secondary" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+      <lucide-icon name="sliders-horizontal" /> Фильтры
+    </button>
+  </div>
+  @if (filtersOpen()) {
+    <form class="filters" ngNativeValidate (ngSubmit)="load()">
+      <label>Тип<select name="kind" [(ngModel)]="filters.kind">
+        <option value="">Все</option><option value="FIXED">Фиксированный</option><option value="REPLENISHABLE">Пополняемый</option>
+      </select></label>
+      <label>Валюта<input name="currency" [(ngModel)]="filters.currency" pattern="[A-Za-z]{3}" maxlength="3" placeholder="UZS"></label>
+      <label>Активен с<input type="date" name="activeFrom" [(ngModel)]="filters.activeFrom"></label>
+      <label>Активен по<input type="date" name="activeTo" [(ngModel)]="filters.activeTo" [min]="filters.activeFrom"></label>
+      <label>Ставка от, %<input type="number" name="minAnnualRate" [(ngModel)]="filters.minAnnualRate" min="0" step="0.0001"></label>
+      <label>Ставка до, %<input type="number" name="maxAnnualRate" [(ngModel)]="filters.maxAnnualRate" [min]="filters.minAnnualRate ?? 0" step="0.0001"></label>
+      <label>Сортировать<select name="sort" [(ngModel)]="filters.sort">
+        <option value="startsOn">По дате открытия</option><option value="endsOn">По дате окончания</option><option value="name">По названию</option>
+        <option value="principal">По сумме</option><option value="annualRate">По ставке</option><option value="kind">По типу</option>
+        <option value="currency">По валюте</option>
+      </select></label>
+      <label>Порядок<select name="direction" [(ngModel)]="filters.direction">
+        <option value="desc">По убыванию</option><option value="asc">По возрастанию</option>
+      </select></label>
+      <div class="filter-actions"><button class="button secondary" type="button" (click)="reset()">Сбросить</button>
+        <button class="button primary" type="submit">Применить</button></div>
+    </form>
+  }
+  @if (list.error()) { <p class="inline-alert alert" role="alert">{{ list.error() }} <button class="text-button" (click)="load()">Повторить</button></p> }
+  @else if (list.loading()) { <p class="section-status" role="status">Загрузка…</p> }
+  @else if (!list.data().items.length) {
+    <saldo-empty icon="landmark" title="Вклады не найдены" detail="Создайте вклад или измените фильтры.">
+      <button type="button" class="button secondary" (click)="open('form')"><lucide-icon name="plus" /> Создать вклад</button>
+    </saldo-empty>
+  } @else {
+    <div class="deposit-grid">
+      @for (deposit of list.data().items; track deposit.id) {
+        <article class="deposit-card">
+          <div class="deposit-card-top"><span class="icon-tile"><lucide-icon name="landmark" /></span>
+            <div class="row-actions">
+              <button type="button" class="icon-button" title="Редактировать" aria-label="Редактировать вклад" (click)="open('form', deposit)"><lucide-icon name="pencil" /></button>
+              <button type="button" class="icon-button danger-text" title="Удалить" aria-label="Удалить вклад" (click)="open('delete', deposit)"><lucide-icon name="trash-2" /></button>
+            </div>
+          </div>
+          <h3>{{ deposit.name }}</h3>
+          <small>{{ deposit.kind === 'FIXED' ? 'Фиксированный' : 'Пополняемый' }}</small>
+          <strong>{{ money(deposit.principal, deposit.currency) }}</strong>
+          <p>{{ deposit.annualRate }}% годовых · до {{ dateLabel(deposit.endsOn) }}</p>
+          <a class="text-button" [routerLink]="['/deposits', deposit.id]">Открыть вклад <lucide-icon name="arrow-right" /></a>
+        </article>
+      }
+    </div>
+    <saldo-pagination [total]="list.data().totalElements" [page]="list.data().page" [size]="list.data().size"
+      [busy]="list.loading()" (change)="load($event)" />
+  }
+</section>
+
+@if (modal() === 'form') {
+  <saldo-modal [title]="selected() ? 'Редактировать вклад' : 'Новый вклад'" [busy]="busy()" (dismiss)="modal.set(null)">
+    <form class="form-grid" ngNativeValidate (ngSubmit)="save()">
+      <label class="full">Название<input name="name" [(ngModel)]="form.name" placeholder="Например, резерв" maxlength="100" required></label>
+      <label>Тип<select name="kind" [(ngModel)]="form.kind">
+        <option value="FIXED">Фиксированный</option><option value="REPLENISHABLE">Пополняемый</option>
+      </select></label>
+      <label>Годовая ставка, %<input name="annualRate" type="number" [(ngModel)]="form.annualRate" min="0" max="1000" step="0.0001" required></label>
+      @if (!selected()) {
+        <label class="full">Карта списания<select name="cardId" [ngModel]="form.cardId" (ngModelChange)="chooseCard($event)">
+          <option value="">Без списания с карты</option>
+          @for (card of cards(); track card.id) {
+            <option [value]="card.id" [disabled]="card.frozen || card.balance <= 0">{{ card.name }} · {{ money(card.balance, card.currency) }}{{ card.frozen ? ' · заморожена' : '' }}</option>
+          }
+        </select></label>
+        @if (cardsError()) { <p class="alert full" role="alert">{{ cardsError() }}
+          <button class="text-button" type="button" (click)="loadCards()">Загрузить карты</button></p> }
+      }
+      <label>Начальная сумма<input name="principal" type="number" [(ngModel)]="form.principal" [readOnly]="!!selected()?.fundedFromCard" [attr.max]="fundingCard()?.balance ?? null" min="0.01" step="0.01" required></label>
+      <label>Валюта<input name="currency" [(ngModel)]="form.currency" [readOnly]="!!form.cardId || !!selected()?.fundedFromCard" pattern="[A-Za-z]{3}" maxlength="3" list="deposit-currencies" required>
+        <datalist id="deposit-currencies"><option value="UZS"><option value="USD"><option value="EUR"><option value="RUB"></datalist></label>
+      <label>Дата открытия<input type="date" name="startsOn" [(ngModel)]="form.startsOn" [readOnly]="!!selected()?.fundedFromCard" required></label>
+      <label>Срок<select name="termUnit" [(ngModel)]="form.termUnit">
+        <option value="MONTH">В месяцах</option><option value="DAY">В днях</option><option value="PERIOD">До даты</option>
+      </select></label>
+      @if (form.termUnit === 'PERIOD') {
+        <label class="full">Дата окончания<input name="endsOn" type="date" [(ngModel)]="form.endsOn" [min]="form.startsOn" required></label>
+      } @else {
+        <label class="full">{{ form.termUnit === 'MONTH' ? 'Количество месяцев' : 'Количество дней' }}
+          <input name="termLength" type="number" [(ngModel)]="form.termLength" min="1" max="36500" required></label>
+      }
+      @if (error()) { <p class="alert full" role="alert">{{ error() }}</p> }
+      <div class="form-actions full"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button class="button primary" type="submit" [disabled]="busy()">Сохранить</button></div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'delete') {
+  <saldo-modal title="Удалить вклад?" [busy]="busy()" (dismiss)="modal.set(null)">
+    <p class="muted">Вклад и его пополнения будут удалены. Уже записанные расходы по картам сохранятся.</p>
+    @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+    <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+      <button class="button danger" type="button" [disabled]="busy()" (click)="remove()">Удалить</button></div>
+  </saldo-modal>
+}

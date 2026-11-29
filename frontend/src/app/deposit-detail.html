@@ -1,0 +1,109 @@
+<a class="text-button back-link" routerLink="/deposits"><lucide-icon name="chevron-left" /> Все вклады</a>
+@if (loadError()) {
+  <p class="alert" role="alert">{{ loadError() }} <button class="text-button" (click)="load()">Повторить</button></p>
+} @else if (deposit(); as current) {
+  <div class="page-heading">
+    <div><h1>{{ current.name }}</h1><p class="muted">{{ current.kind === 'FIXED' ? 'Фиксированный вклад' : 'Пополняемый вклад' }} · {{ current.annualRate }}% годовых</p></div>
+    @if (current.kind === 'REPLENISHABLE') {
+      <button class="button primary" type="button" [disabled]="calculating() || busy()" (click)="open('add')"><lucide-icon name="plus" /> Пополнить вклад</button>
+    }
+  </div>
+  <section class="panel calculation-panel">
+    <div class="panel-heading">
+      <div><h2>Расчёт процентов</h2><p>Срок вклада: {{ dateLabel(current.startsOn) }} — {{ dateLabel(current.endsOn) }}</p></div>
+      <span class="icon-tile"><lucide-icon name="landmark" /></span>
+    </div>
+    <form class="filters calc-filters" ngNativeValidate (ngSubmit)="calculate()">
+      <label>Интервал<select name="unit" [(ngModel)]="period.unit">
+        <option value="DAY">День</option><option value="MONTH">Месяц</option><option value="PERIOD">Период</option>
+      </select></label>
+      <label>Дата начала<input name="from" type="date" [(ngModel)]="period.from" [min]="current.startsOn" [max]="current.endsOn" required></label>
+      @if (period.unit === 'PERIOD') {
+        <label>Дата окончания<input name="to" type="date" [(ngModel)]="period.to" [min]="period.from" [max]="current.endsOn" required></label>
+      }
+      <div class="filter-actions"><button class="button primary" type="submit" [disabled]="calculating() || busy()">{{ calculating() ? 'Считаем…' : 'Рассчитать' }}</button></div>
+    </form>
+    @if (calcError()) { <p class="inline-alert alert" role="alert">{{ calcError() }}</p> }
+    @if (calculation(); as result) {
+      <div class="calculation-result" [attr.aria-busy]="calculating()">
+        <p class="muted">{{ dateLabel(result.from) }} — {{ dateLabel(result.to) }} · дней: {{ result.days }}</p>
+        <dl>
+          <div><dt>На начало периода</dt><dd>{{ money(result.openingPrincipal, result.currency) }}</dd></div>
+          <div><dt>Пополнения</dt><dd>{{ money(result.topUps, result.currency) }}</dd></div>
+          <div><dt>Начисленные проценты</dt><dd class="income-text">{{ money(result.interest, result.currency) }}</dd></div>
+          <div><dt>Итог за период</dt><dd>{{ money(result.closingBalance, result.currency) }}</dd></div>
+        </dl>
+      </div>
+    }
+  </section>
+
+  @if (current.kind === 'REPLENISHABLE') {
+    <section class="panel data-panel top-up-panel">
+      <div class="list-toolbar"><h2>Пополнения</h2>
+        <button class="button secondary" type="button" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"><lucide-icon name="sliders-horizontal" /> Фильтры</button>
+      </div>
+      @if (filtersOpen()) {
+        <form class="filters" ngNativeValidate (ngSubmit)="loadTopUps()">
+          <label>Дата с<input type="date" name="from" [(ngModel)]="filters.from"></label>
+          <label>Дата по<input type="date" name="to" [(ngModel)]="filters.to" [min]="filters.from"></label>
+          <label>Сумма от<input type="number" name="minAmount" [(ngModel)]="filters.minAmount" min="0" step="0.01"></label>
+          <label>Сумма до<input type="number" name="maxAmount" [(ngModel)]="filters.maxAmount" [min]="filters.minAmount ?? 0" step="0.01"></label>
+          <label>Сортировать<select name="sort" [(ngModel)]="filters.sort"><option value="occurredOn">По дате</option><option value="amount">По сумме</option></select></label>
+          <label>Порядок<select name="direction" [(ngModel)]="filters.direction"><option value="desc">По убыванию</option><option value="asc">По возрастанию</option></select></label>
+          <div class="filter-actions"><button class="button secondary" type="button" (click)="reset()">Сбросить</button><button class="button primary" type="submit">Применить</button></div>
+        </form>
+      }
+      @if (topUps.error()) { <p class="inline-alert alert" role="alert">{{ topUps.error() }} <button class="text-button" (click)="loadTopUps()">Повторить</button></p> }
+      @else if (topUps.loading()) { <p class="section-status" role="status">Загрузка…</p> }
+      @else if (!topUps.data().items.length) {
+        <saldo-empty icon="wallet" title="Пополнения не найдены" detail="Добавьте пополнение или измените фильтры." />
+      } @else {
+        <div class="table-wrap"><table>
+          <thead><tr><th>Дата</th><th class="number-cell">Сумма</th><th><span class="sr-only">Действия</span></th></tr></thead>
+          <tbody>
+            @for (item of topUps.data().items; track item.id) {
+              <tr><td>{{ dateLabel(item.occurredOn) }}</td><td class="number-cell income-text">+{{ money(item.amount, current.currency) }}</td>
+                <td><div class="row-actions"><button type="button" class="icon-button danger-text" aria-label="Удалить пополнение"
+                  (click)="open('delete', item)"><lucide-icon name="trash-2" /></button></div></td></tr>
+            }
+          </tbody>
+        </table></div>
+        <saldo-pagination [total]="topUps.data().totalElements" [page]="topUps.data().page" [size]="topUps.data().size"
+          [busy]="topUps.loading()" (change)="loadTopUps($event)" />
+      }
+    </section>
+  }
+
+  @if (modal() === 'add') {
+    <saldo-modal title="Пополнить вклад" [busy]="busy()" (dismiss)="modal.set(null)">
+      <form class="stacked-form" ngNativeValidate (ngSubmit)="add()">
+        @if (cardsError()) { <p class="alert" role="alert">{{ cardsError() }}
+          <button class="text-button" type="button" (click)="loadCards()">Повторить</button>
+        </p> }
+        <label>Карта списания<select name="cardId" [(ngModel)]="addition.cardId" required>
+          <option value="">{{ cardsLoading() ? 'Загрузка карт…' : 'Выберите карту' }}</option>
+          @for (card of cards(); track card.id) {
+            <option [value]="card.id" [disabled]="card.frozen || card.balance <= 0">{{ card.name }} · {{ money(card.balance, card.currency) }}{{ card.frozen ? ' · заморожена' : '' }}</option>
+          }
+        </select></label>
+        @if (!cardsLoading() && !cardsError() && !cards().length) {
+          <p class="muted">Добавьте карту в валюте вклада. <a routerLink="/cards">Перейти к картам</a></p>
+        }
+        @if (fundingCard(); as card) { <p class="muted">Доступно {{ money(card.balance, card.currency) }}</p> }
+        <label>Сумма, {{ current.currency }}<input type="number" name="amount" [(ngModel)]="addition.amount" [attr.max]="fundingCard()?.balance ?? null" min="0.01" step="0.01" required></label>
+        <label>Дата пополнения<input type="date" name="occurredOn" [(ngModel)]="addition.occurredOn" [min]="current.startsOn" [max]="current.endsOn" required></label>
+        @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
+        <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+          <button class="button primary" type="submit" [disabled]="busy() || cardsLoading() || !!cardsError() || !fundingCard()">Пополнить</button></div>
+      </form>
+    </saldo-modal>
+  }
+  @if (modal() === 'delete') {
+    <saldo-modal title="Удалить пополнение?" [busy]="busy()" (dismiss)="modal.set(null)">
+      <p class="muted">Проценты будут пересчитаны. Связанный расход будет удалён, а остаток карты восстановится, если карта ещё существует.</p>
+      @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
+      <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button class="button danger" type="button" [disabled]="busy()" (click)="remove()">Удалить</button></div>
+    </saldo-modal>
+  }
+} @else { <p class="section-status" role="status">Загрузка…</p> }

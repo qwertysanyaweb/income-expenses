@@ -1,0 +1,133 @@
+<div class="page-heading">
+  <div><h1>Карты</h1><p class="muted">Остатки по картам с учётом операций и корректировок.</p></div>
+  <div class="card-actions">
+    @if (native && !alerts.allowed()) {
+      <button class="button secondary" type="button" (click)="alerts.enable()">Включить уведомления</button>
+    }
+    <button class="button primary" type="button" (click)="openCreate()"><lucide-icon name="plus" /> Добавить карту</button>
+  </div>
+</div>
+@if (native && alerts.error()) { <p class="alert" role="alert">{{ alerts.error() }}</p> }
+
+<section class="panel data-panel">
+  <form class="filters category-filters" ngNativeValidate (ngSubmit)="load()">
+    <label>Валюта<input name="currency" [(ngModel)]="filters.currency" pattern="[A-Za-z]{3}" maxlength="3" placeholder="Все валюты"></label>
+    <label>Статус<select name="frozen" [(ngModel)]="filters.frozen">
+      <option value="">Все</option><option value="false">Активные</option><option value="true">Замороженные</option>
+    </select></label>
+    <label>Сортировать<select name="sort" [(ngModel)]="filters.sort">
+      <option value="name">По названию</option><option value="balance">По остатку</option><option value="currency">По валюте</option><option value="expiresOn">По сроку</option>
+    </select></label>
+    <label>Порядок<select name="direction" [(ngModel)]="filters.direction">
+      <option value="asc">По возрастанию</option><option value="desc">По убыванию</option>
+    </select></label>
+    <div class="filter-actions"><button class="button primary" type="submit">Применить</button></div>
+  </form>
+  @if (list.error()) {
+    <p class="inline-alert alert" role="alert">{{ list.error() }} <button class="text-button" type="button" (click)="load()">Повторить</button></p>
+  } @else if (list.loading()) {
+    <p class="section-status" role="status">Загрузка…</p>
+  } @else if (!list.data().items.length) {
+    <saldo-empty icon="credit-card" title="Карты не найдены" detail="Добавьте карту или измените фильтр по валюте." />
+  } @else {
+    <div class="deposit-grid card-grid">
+      @for (item of list.data().items; track item.id) {
+        <article class="deposit-card">
+          <div class="deposit-card-top"><span class="icon-tile"><lucide-icon name="credit-card" /></span><span class="muted">{{ item.currency }}</span></div>
+          <h3>{{ item.name }}</h3>
+          <small>Текущий остаток</small>
+          <strong>{{ money(item.balance, item.currency) }}</strong>
+          <p>{{ expiryLabel(item.expiresOn) }} @if (item.frozen) { · Заморожена }</p>
+          <p>Начальный остаток: {{ money(item.initialBalance, item.currency) }}</p>
+          <div class="card-actions">
+            <button class="text-button" type="button" (click)="openManage(item, 'expiry')">Изменить срок</button>
+            <button class="text-button" type="button" (click)="openManage(item, 'status')">{{ item.frozen ? 'Активировать' : 'Заморозить' }}</button>
+            <button class="button secondary" type="button" (click)="openAdjustment(item)"><lucide-icon name="sliders-horizontal" /> Корректировать</button>
+            <button class="text-button" type="button" (click)="openHistory(item)">История корректировок</button>
+            <button class="icon-button danger-text" type="button" aria-label="Удалить карту" (click)="openDelete(item)"><lucide-icon name="trash-2" /></button>
+            <a class="text-button" routerLink="/entries" [queryParams]="{cardId: item.id}">Операции <lucide-icon name="arrow-right" /></a>
+          </div>
+        </article>
+      }
+    </div>
+    <saldo-pagination [total]="list.data().totalElements" [page]="list.data().page" [size]="list.data().size"
+      [busy]="list.loading()" (change)="load($event)" />
+  }
+</section>
+
+@if (modal() === 'create') {
+  <saldo-modal title="Добавить карту" [busy]="busy()" (dismiss)="modal.set(null)">
+    <form class="form-grid" ngNativeValidate (ngSubmit)="create()">
+      <label class="full">Название<input name="name" [(ngModel)]="card.name" maxlength="100" required placeholder="Например, Uzcard для покупок"></label>
+      <label>Валюта<input name="currency" [(ngModel)]="card.currency" pattern="[A-Za-z]{3}" maxlength="3" required></label>
+      <label>Начальный остаток<input type="number" name="initialBalance" [(ngModel)]="card.initialBalance" step="0.01" required></label>
+      <label class="full">Срок действия<input type="month" name="expiryMonth" [(ngModel)]="card.expiryMonth" min="0001-01" max="9999-12"></label>
+      <p class="muted full">Укажите остаток перед первой операцией, которую привяжете к этой карте в Saldo.</p>
+      @if (error()) { <p class="alert full" role="alert">{{ error() }}</p> }
+      <div class="form-actions full"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button class="button primary" type="submit" [disabled]="busy()">Сохранить</button></div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'adjust' && selected(); as item) {
+  <saldo-modal title="Корректировка остатка" [busy]="busy()" (dismiss)="modal.set(null)">
+    <form class="stacked-form" ngNativeValidate (ngSubmit)="adjust()">
+      <p>{{ item.name }} · <strong>{{ money(item.balance, item.currency) }}</strong></p>
+      <label>Изменение остатка, {{ item.currency }}
+        <input name="amount" type="number" step="0.01" [(ngModel)]="adjustment.amount" placeholder="Например, −500 или 1000" required>
+      </label>
+      <p class="muted">Введите положительную сумму, чтобы увеличить остаток, или отрицательную, чтобы уменьшить.</p>
+      <label>Комментарий<textarea name="note" rows="2" maxlength="500" [(ngModel)]="adjustment.note"></textarea></label>
+      @if (adjustment.amount) { <p>Остаток после корректировки: <strong>{{ money(item.balance + adjustment.amount, item.currency) }}</strong></p> }
+      @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+      <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button class="button primary" type="submit" [disabled]="busy()">Сохранить</button></div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'history' && history(); as changes) {
+  <saldo-modal title="История корректировок" (dismiss)="modal.set(null)">
+    @if (changes.error()) { <p class="alert" role="alert">{{ changes.error() }} <button class="text-button" (click)="changes.load({})">Повторить</button></p> }
+    @else if (changes.loading()) { <p class="section-status" role="status">Загрузка…</p> }
+    @else if (!changes.data().items.length) { <p class="muted">Корректировок пока нет.</p> }
+    @else {
+      <ul class="recent-list adjustment-list">
+        @for (change of changes.data().items; track change.id) {
+          <li><div><strong>{{ change.note || 'Корректировка' }}</strong><small>{{ timestamp(change.createdAt) }}</small></div>
+            <b [class.income-text]="change.amount > 0">{{ change.amount > 0 ? '+' : '' }}{{ money(change.amount, selected()!.currency) }}</b></li>
+        }
+      </ul>
+      <saldo-pagination [total]="changes.data().totalElements" [page]="changes.data().page" [size]="changes.data().size"
+        [busy]="changes.loading()" (change)="changes.load({}, $event)" />
+    }
+  </saldo-modal>
+}
+@if (modal() === 'delete' && selected(); as item) {
+  <saldo-modal title="Удалить карту?" [busy]="busy()" (dismiss)="modal.set(null)">
+    <p class="muted">Карта «{{ item.name }}» и история её корректировок будут удалены. Доходы и расходы сохранятся без привязки к карте.</p>
+    @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+    <div class="form-actions">
+      <button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+      <button class="button danger" type="button" [disabled]="busy()" (click)="remove()">Удалить</button>
+    </div>
+  </saldo-modal>
+}
+@if (modal() === 'expiry') {
+  <saldo-modal title="Срок действия карты" [busy]="busy()" (dismiss)="modal.set(null)">
+    <form class="stacked-form" ngNativeValidate (ngSubmit)="saveExpiry()">
+      <label>Месяц и год<input type="month" name="expiryMonth" [(ngModel)]="card.expiryMonth" min="0001-01" max="9999-12"></label>
+      <p class="muted">Карта действует до последнего дня указанного месяца. Чтобы убрать срок, очистите поле.</p>
+      @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+      <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button class="button primary" type="submit" [disabled]="busy()">Сохранить</button></div>
+    </form>
+  </saldo-modal>
+}
+@if (modal() === 'status' && selected(); as item) {
+  <saldo-modal [title]="item.frozen ? 'Активировать карту?' : 'Заморозить карту?'" [busy]="busy()" (dismiss)="modal.set(null)">
+    <p class="muted">{{ item.frozen ? 'Карту снова можно выбрать в операциях и пополнениях вкладов.' : 'В Saldo карта станет недоступна для новых операций и вкладов. Банковская карта продолжит работать.' }}</p>
+    @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+    <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+      <button class="button primary" type="button" [disabled]="busy()" (click)="toggleStatus()">{{ item.frozen ? 'Активировать' : 'Заморозить' }}</button></div>
+  </saldo-modal>
+}

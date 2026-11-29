@@ -1,0 +1,2 @@
+ALTER TABLE deposits ALTER CONSTRAINT deposits_opening_entry_id_fkey DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE deposit_topups ALTER CONSTRAINT deposit_topups_expense_entry_id_fkey DEFERRABLE INITIALLY DEFERRED;
