@@ -1,0 +1,25 @@
+{
+  "name": "saldo-api",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node app.cjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.1.0",
+    "jpeg-js": "^0.4.4",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "mysql2": "^3.15.0",
+    "nodemailer": "^10.6.1",
+    "pngjs": "^7.0.0",
+    "rate-limiter-flexible": "^9.0.0"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
+  }
+}

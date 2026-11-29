@@ -1,0 +1,58 @@
+name: Verify cPanel build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend-node/package-lock.json
+            frontend/package-lock.json
+      - run: npm --prefix backend-node ci
+      - run: npm --prefix backend-node audit --omit=dev
+      - run: find backend-node -maxdepth 1 \( -name '*.js' -o -name '*.cjs' \) -exec node --check {} \;
+      - run: sh -n deploy/update-cpanel.sh
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run build
+      - name: Verify MySQL and API
+        env:
+          DB_HOST: 127.0.0.1
+          DB_NAME: saldo_test
+          DB_USER: saldo_test
+          DB_PASSWORD: saldo-test-db
+          JWT_SECRET: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXoxMjM0NTY=
+          PUBLIC_URL: http://127.0.0.1:8080
+          SMTP_HOST: 127.0.0.1
+          SMTP_PORT: 1025
+          SMTP_FROM: saldo@example.test
+          SMTP_ALLOW_PLAINTEXT: '1'
+          MAILPIT_URL: http://127.0.0.1:8025
+        run: |
+          docker run -d --name saldo-db -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=local-root -e MYSQL_DATABASE="$DB_NAME" \
+            -e MYSQL_USER="$DB_USER" -e MYSQL_PASSWORD="$DB_PASSWORD" \
+            -v "$PWD/backend-node/schema.sql:/docker-entrypoint-initdb.d/001.sql:ro" mysql:8.4
+          docker run -d --name saldo-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1
+          node backend-node/app.cjs &
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$PUBLIC_URL/api/health" >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs saldo-db
+            exit 1
+          fi
+          node backend-node/smoke.cjs
