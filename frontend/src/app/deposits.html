@@ -51,7 +51,7 @@
           <h3>{{ deposit.name }}</h3>
           <small>{{ deposit.kind === 'FIXED' ? 'Фиксированный' : 'Пополняемый' }}</small>
           <strong>{{ money(deposit.principal, deposit.currency) }}</strong>
-          <p>{{ deposit.annualRate }}% годовых · до {{ dateLabel(deposit.endsOn) }}</p>
+          <p>{{ deposit.annualRate }}% годовых · {{ deposit.endsOn ? 'до ' + dateLabel(deposit.endsOn) : 'бессрочный' }}</p>
           <a class="text-button" [routerLink]="['/deposits', deposit.id]">Открыть вклад <lucide-icon name="arrow-right" /></a>
         </article>
       }
@@ -65,7 +65,7 @@
   <saldo-modal [title]="selected() ? 'Редактировать вклад' : 'Новый вклад'" [busy]="busy()" (dismiss)="modal.set(null)">
     <form class="form-grid" ngNativeValidate (ngSubmit)="save()">
       <label class="full">Название<input name="name" [(ngModel)]="form.name" placeholder="Например, резерв" maxlength="100" required></label>
-      <label>Тип<select name="kind" [(ngModel)]="form.kind">
+      <label>Тип<select name="kind" [(ngModel)]="form.kind" [disabled]="form.termUnit === 'INDEFINITE'">
         <option value="FIXED">Фиксированный</option><option value="REPLENISHABLE">Пополняемый</option>
       </select></label>
       <label>Годовая ставка, %<input name="annualRate" type="number" [(ngModel)]="form.annualRate" min="0" max="1000" step="0.0001" required></label>
@@ -83,12 +83,12 @@
       <label>Валюта<input name="currency" [(ngModel)]="form.currency" [readOnly]="!!form.cardId || !!selected()?.fundedFromCard" pattern="[A-Za-z]{3}" maxlength="3" list="deposit-currencies" required>
         <datalist id="deposit-currencies"><option value="UZS"><option value="USD"><option value="EUR"><option value="RUB"></datalist></label>
       <label>Дата открытия<input type="date" name="startsOn" [(ngModel)]="form.startsOn" [readOnly]="!!selected()?.fundedFromCard" required></label>
-      <label>Срок<select name="termUnit" [(ngModel)]="form.termUnit">
-        <option value="MONTH">В месяцах</option><option value="DAY">В днях</option><option value="PERIOD">До даты</option>
+      <label>Срок<select name="termUnit" [ngModel]="form.termUnit" (ngModelChange)="form.termUnit = $event; form.kind = $event === 'INDEFINITE' ? 'REPLENISHABLE' : form.kind">
+        <option value="INDEFINITE">Бессрочный</option><option value="MONTH">В месяцах</option><option value="DAY">В днях</option><option value="PERIOD">До даты</option>
       </select></label>
       @if (form.termUnit === 'PERIOD') {
         <label class="full">Дата окончания<input name="endsOn" type="date" [(ngModel)]="form.endsOn" [min]="form.startsOn" required></label>
-      } @else {
+      } @else if (form.termUnit !== 'INDEFINITE') {
         <label class="full">{{ form.termUnit === 'MONTH' ? 'Количество месяцев' : 'Количество дней' }}
           <input name="termLength" type="number" [(ngModel)]="form.termLength" min="1" max="36500" required></label>
       }

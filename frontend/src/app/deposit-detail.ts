@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { Api, Calculation, CalculationUnit, Card, Deposit, TopUp, errorMessage } from './api';
+import { Api, Calculation, CalculationUnit, Card, Deposit, DepositBalance, DepositMovement, DepositMovementKind, TopUp, errorMessage } from './api';
 import { Empty, ListData, Modal, Pagination, dateLabel, localDate, money } from './ui';
 
 @Component({
@@ -12,6 +12,10 @@ import { Empty, ListData, Modal, Pagination, dateLabel, localDate, money } from 
 export class DepositDetail {
   private readonly api = inject(Api);
   private readonly path = '/deposits/' + encodeURIComponent(inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '');
+  readonly movements = new ListData<DepositMovement>(this.api, this.path + '/movements');
+  readonly balance = signal<DepositBalance | null>(null);
+  readonly balanceError = signal('');
+  readonly selectedMovement = signal<DepositMovement | null>(null);
   readonly topUps = new ListData<TopUp>(this.api, this.path + '/top-ups');
   readonly cards = signal<Card[]>([]);
   readonly cardsLoading = signal(false);
@@ -24,7 +28,7 @@ export class DepositDetail {
   readonly calculating = signal(false);
   readonly busy = signal(false);
   readonly filtersOpen = signal(false);
-  readonly modal = signal<'add' | 'delete' | null>(null);
+  readonly modal = signal<'add' | 'delete' | 'withdraw' | 'interest' | 'deleteMovement' | null>(null);
   readonly selected = signal<TopUp | null>(null);
   readonly money = money;
   readonly dateLabel = dateLabel;
@@ -40,9 +44,13 @@ export class DepositDetail {
     this.loadError.set('');
     try {
       const deposit = await this.api.get<Deposit>(this.path);
-      this.period = { unit: 'PERIOD', from: deposit.startsOn, to: deposit.endsOn };
+      const today = localDate();
+      const start = new Date(deposit.startsOn + 'T12:00:00');
+      start.setDate(start.getDate() + 1);
+      this.period = { unit: 'PERIOD', from: deposit.startsOn,
+        to: deposit.endsOn ?? (today > deposit.startsOn ? today : localDate(start)) };
       this.deposit.set(deposit);
-      await Promise.all([this.calculate(), ...(deposit.kind === 'REPLENISHABLE' ? [this.loadTopUps()] : [])]);
+      await Promise.all([this.calculate(), this.loadBalance(), this.movements.load({}), ...(deposit.kind === 'REPLENISHABLE' ? [this.loadTopUps()] : [])]);
     } catch (error) {
       this.loadError.set(errorMessage(error));
     }
@@ -65,6 +73,15 @@ export class DepositDetail {
     }
   }
 
+  async loadBalance() {
+    this.balanceError.set('');
+    try {
+      this.balance.set(await this.api.get<DepositBalance>(this.path + '/balance'));
+    } catch (error) {
+      this.balanceError.set(errorMessage(error));
+    }
+  }
+
   loadTopUps(page = 0) {
     return this.topUps.load(this.filters, page);
   }
@@ -74,15 +91,16 @@ export class DepositDetail {
     void this.loadTopUps();
   }
 
-  open(mode: 'add' | 'delete', topUp: TopUp | null = null) {
+  open(mode: 'add' | 'delete' | 'withdraw' | 'interest', topUp: TopUp | null = null) {
     const deposit = this.deposit();
     if (!deposit) return;
     const today = localDate();
-    this.addition = { amount: null, occurredOn: today >= deposit.startsOn && today < deposit.endsOn ? today : deposit.startsOn, cardId: '' };
+    this.addition = { amount: null, occurredOn: today < deposit.startsOn ? deposit.startsOn : deposit.endsOn && today >= deposit.endsOn
+      ? (mode === 'interest' ? deposit.endsOn : deposit.startsOn) : today, cardId: '' };
     this.selected.set(topUp);
     this.actionError.set('');
     this.modal.set(mode);
-    if (mode === 'add') void this.loadCards();
+    if (mode !== 'delete') void this.loadCards();
   }
 
   async loadCards() {
@@ -106,7 +124,7 @@ export class DepositDetail {
   async add() {
     const deposit = this.deposit();
     if (!deposit || this.addition.amount === null) return;
-    if (this.addition.occurredOn >= deposit.endsOn) {
+    if (deposit.endsOn && this.addition.occurredOn >= deposit.endsOn) {
       this.actionError.set('Дата пополнения должна быть раньше даты окончания вклада.');
       return;
     }
@@ -116,6 +134,22 @@ export class DepositDetail {
       return;
     }
     await this.changeTopUps(() => this.api.write('POST', this.path + '/top-ups', this.addition));
+  }
+
+  async recordMovement(kind: DepositMovementKind) {
+    if (!this.fundingCard() || !this.addition.amount) return;
+    await this.changeTopUps(() => this.api.write('POST', this.path + '/movements', { ...this.addition, kind }));
+  }
+
+  openMovementDelete(item: DepositMovement) {
+    this.selectedMovement.set(item);
+    this.actionError.set('');
+    this.modal.set('deleteMovement');
+  }
+
+  async removeMovement() {
+    const item = this.selectedMovement();
+    if (item) await this.changeTopUps(() => this.api.write('DELETE', this.path + '/movements/' + item.id));
   }
 
   async remove() {
@@ -130,7 +164,8 @@ export class DepositDetail {
     try {
       await action();
       this.modal.set(null);
-      await Promise.all([this.loadTopUps(this.topUps.data().page), this.calculate()]);
+      await Promise.all([this.loadTopUps(this.topUps.data().page), this.calculate(), this.loadBalance(),
+        this.movements.load({}, this.movements.data().page)]);
     } catch (error) {
       this.actionError.set(errorMessage(error));
     } finally {

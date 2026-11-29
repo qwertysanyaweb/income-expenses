@@ -28,12 +28,15 @@ export interface CardAdjustment { id: string; amount: number; note: string | nul
 export interface Category { id: string; name: string; kind: EntryKind; hasImage: boolean }
 export interface Deposit {
   id: string; name: string; kind: DepositKind; principal: number; currency: string;
-  annualRate: number; startsOn: string; endsOn: string; fundedFromCard: boolean;
+  annualRate: number; startsOn: string; endsOn: string | null; fundedFromCard: boolean;
 }
 export interface TopUp { id: string; amount: number; occurredOn: string; cardId: string | null }
+export type DepositMovementKind = 'WITHDRAWAL' | 'INTEREST';
+export interface DepositMovement { id: string; kind: DepositMovementKind; amount: number; occurredOn: string; cardId: string | null }
+export interface DepositBalance { principal: number; interestPaid: number }
 export interface Calculation {
   from: string; to: string; days: number; currency: string; openingPrincipal: number;
-  topUps: number; interest: number; closingBalance: number;
+  topUps: number; withdrawals: number; interest: number; closingPrincipal: number; closingBalance: number;
 }
 
 const SESSION_KEY = 'saldo.session';
@@ -180,6 +183,8 @@ export function errorMessage(error: unknown) {
   switch (error.error?.message) {
     case 'Choose valid transfer participants': return 'Проверьте карты и направление перевода.';
     case 'Transfer entry is managed from transfers': return 'Эта операция относится к переводу. Откройте раздел «Переводы».';
+    case 'Insufficient deposit principal on the recorded date': return 'Недостаточно средств на вкладе на эту дату или изменится остаток на дату более позднего снятия.';
+    case 'Existing deposit movements are incompatible with the new terms': return 'Движения по вкладу несовместимы с новыми условиями.';
     case 'Card is frozen': return 'Карта заморожена. Активируйте её в разделе «Карты».';
     case 'Choose your card in the operation currency': return 'Выберите свою карту в валюте операции.';
     case 'Insufficient card balance': return 'На карте недостаточно средств.';

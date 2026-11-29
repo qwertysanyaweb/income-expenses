@@ -7,7 +7,7 @@ import { Empty, ListData, Modal, Pagination, dateLabel, localDate, money } from 
 
 interface DepositForm {
   name: string; kind: DepositKind; principal: number | null; currency: string; annualRate: number | null;
-  startsOn: string; endsOn: string; termUnit: 'DAY' | 'MONTH' | 'PERIOD'; termLength: number | null; cardId: string;
+  startsOn: string; endsOn: string; termUnit: 'DAY' | 'MONTH' | 'PERIOD' | 'INDEFINITE'; termLength: number | null; cardId: string;
 }
 
 @Component({
@@ -44,7 +44,7 @@ export class Deposits {
 
   open(mode: 'form' | 'delete', deposit: Deposit | null = null) {
     this.selected.set(deposit);
-    this.form = deposit ? { ...deposit, termUnit: 'PERIOD', termLength: null, cardId: '' } : this.defaultForm();
+    this.form = deposit ? { ...deposit, endsOn: deposit.endsOn ?? '', termUnit: deposit.endsOn ? 'PERIOD' : 'INDEFINITE', termLength: null, cardId: '' } : this.defaultForm();
     this.error.set('');
     this.modal.set(mode);
     if (mode === 'form' && !deposit) void this.loadCards();
@@ -84,8 +84,9 @@ export class Deposits {
       this.error.set('На карте недостаточно средств.');
       return;
     }
-    const terms = termUnit === 'PERIOD' ? { endsOn } : { termUnit, termLength };
-    const data = { name: name.trim(), kind, principal, currency: currency.toUpperCase(), annualRate, startsOn, cardId: this.form.cardId || null, ...terms };
+    const terms = termUnit === 'INDEFINITE' ? { indefinite: true }
+      : termUnit === 'PERIOD' ? { endsOn } : { termUnit, termLength };
+    const data = { name: name.trim(), kind: termUnit === 'INDEFINITE' ? 'REPLENISHABLE' : kind, principal, currency: currency.toUpperCase(), annualRate, startsOn, cardId: this.form.cardId || null, ...terms };
     const deposit = this.selected();
     await this.mutate(() => this.api.write(deposit ? 'PUT' : 'POST', deposit ? '/deposits/' + deposit.id : '/deposits', data));
   }

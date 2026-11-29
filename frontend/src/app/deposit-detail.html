@@ -4,22 +4,36 @@
 } @else if (deposit(); as current) {
   <div class="page-heading">
     <div><h1>{{ current.name }}</h1><p class="muted">{{ current.kind === 'FIXED' ? 'Фиксированный вклад' : 'Пополняемый вклад' }} · {{ current.annualRate }}% годовых</p></div>
+    <div class="card-actions">
+      <button class="button secondary" type="button" [disabled]="busy()" (click)="open('interest')">Записать проценты</button>
+      @if (!current.endsOn) {
+        <button class="button secondary" type="button" [disabled]="busy()" (click)="open('withdraw')">Снять на карту</button>
+      }
     @if (current.kind === 'REPLENISHABLE') {
       <button class="button primary" type="button" [disabled]="calculating() || busy()" (click)="open('add')"><lucide-icon name="plus" /> Пополнить вклад</button>
     }
+    </div>
   </div>
+  @if (balanceError()) {
+    <p class="alert" role="alert">{{ balanceError() }} <button class="text-button" type="button" (click)="loadBalance()">Повторить</button></p>
+  } @else if (balance(); as actual) {
+    <div class="stats-grid">
+      <article class="stat-card"><p>Основная сумма на сегодня</p><strong>{{ money(actual.principal, current.currency) }}</strong></article>
+      <article class="stat-card"><p>Выплачено процентов</p><strong>{{ money(actual.interestPaid, current.currency) }}</strong></article>
+    </div>
+  }
   <section class="panel calculation-panel">
     <div class="panel-heading">
-      <div><h2>Расчёт процентов</h2><p>Срок вклада: {{ dateLabel(current.startsOn) }} — {{ dateLabel(current.endsOn) }}</p></div>
+      <div><h2>Расчёт процентов</h2><p>С {{ dateLabel(current.startsOn) }} · {{ current.endsOn ? 'до ' + dateLabel(current.endsOn) : 'бессрочный' }}</p></div>
       <span class="icon-tile"><lucide-icon name="landmark" /></span>
     </div>
     <form class="filters calc-filters" ngNativeValidate (ngSubmit)="calculate()">
       <label>Интервал<select name="unit" [(ngModel)]="period.unit">
         <option value="DAY">День</option><option value="MONTH">Месяц</option><option value="PERIOD">Период</option>
       </select></label>
-      <label>Дата начала<input name="from" type="date" [(ngModel)]="period.from" [min]="current.startsOn" [max]="current.endsOn" required></label>
+      <label>Дата начала<input name="from" type="date" [(ngModel)]="period.from" [min]="current.startsOn" [attr.max]="current.endsOn" required></label>
       @if (period.unit === 'PERIOD') {
-        <label>Дата окончания<input name="to" type="date" [(ngModel)]="period.to" [min]="period.from" [max]="current.endsOn" required></label>
+        <label>Дата окончания<input name="to" type="date" [(ngModel)]="period.to" [min]="period.from" [attr.max]="current.endsOn" required></label>
       }
       <div class="filter-actions"><button class="button primary" type="submit" [disabled]="calculating() || busy()">{{ calculating() ? 'Считаем…' : 'Рассчитать' }}</button></div>
     </form>
@@ -30,8 +44,10 @@
         <dl>
           <div><dt>На начало периода</dt><dd>{{ money(result.openingPrincipal, result.currency) }}</dd></div>
           <div><dt>Пополнения</dt><dd>{{ money(result.topUps, result.currency) }}</dd></div>
-          <div><dt>Начисленные проценты</dt><dd class="income-text">{{ money(result.interest, result.currency) }}</dd></div>
-          <div><dt>Итог за период</dt><dd>{{ money(result.closingBalance, result.currency) }}</dd></div>
+          <div><dt>Расчётные проценты</dt><dd class="income-text">{{ money(result.interest, result.currency) }}</dd></div>
+          <div><dt>Снятия</dt><dd>{{ money(result.withdrawals, result.currency) }}</dd></div>
+          <div><dt>Основная сумма на конец периода</dt><dd>{{ money(result.closingPrincipal, result.currency) }}</dd></div>
+
         </dl>
       </div>
     }
@@ -74,28 +90,61 @@
     </section>
   }
 
-  @if (modal() === 'add') {
-    <saldo-modal title="Пополнить вклад" [busy]="busy()" (dismiss)="modal.set(null)">
-      <form class="stacked-form" ngNativeValidate (ngSubmit)="add()">
+  <section class="panel data-panel top-up-panel">
+    <div class="list-toolbar"><h2>Снятия и выплаты процентов</h2></div>
+    @if (movements.error()) {
+      <p class="inline-alert alert" role="alert">{{ movements.error() }} <button class="text-button" type="button" (click)="movements.load({})">Повторить</button></p>
+    } @else if (movements.loading()) {
+      <p class="section-status" role="status">Загрузка…</p>
+    } @else if (!movements.data().items.length) {
+      <saldo-empty icon="wallet" title="Пока нет снятий и выплат" detail="Фактические суммы можно записать по данным банка." />
+    } @else {
+      <div class="table-wrap"><table>
+        <thead><tr><th>Движение</th><th>Дата</th><th class="number-cell">Сумма</th><th><span class="sr-only">Действия</span></th></tr></thead>
+        <tbody>
+          @for (item of movements.data().items; track item.id) {
+            <tr><td>{{ item.kind === 'WITHDRAWAL' ? 'Снятие на карту' : 'Выплата процентов' }}</td>
+              <td>{{ dateLabel(item.occurredOn) }}</td><td class="number-cell">{{ money(item.amount, current.currency) }}</td>
+              <td><div class="row-actions"><button type="button" class="icon-button danger-text" aria-label="Удалить запись"
+                (click)="openMovementDelete(item)"><lucide-icon name="trash-2" /></button></div></td></tr>
+          }
+        </tbody>
+      </table></div>
+      <saldo-pagination [total]="movements.data().totalElements" [page]="movements.data().page" [size]="movements.data().size"
+        [busy]="movements.loading()" (change)="movements.load({}, $event)" />
+    }
+  </section>
+
+  @if (modal() === 'add' || modal() === 'interest' || modal() === 'withdraw') {
+    <saldo-modal [title]="modal() === 'add' ? 'Пополнить вклад' : modal() === 'withdraw' ? 'Снять на карту' : 'Записать проценты'" [busy]="busy()" (dismiss)="modal.set(null)">
+      <form class="stacked-form" ngNativeValidate (ngSubmit)="modal() === 'add' ? add() : recordMovement(modal() === 'withdraw' ? 'WITHDRAWAL' : 'INTEREST')">
         @if (cardsError()) { <p class="alert" role="alert">{{ cardsError() }}
           <button class="text-button" type="button" (click)="loadCards()">Повторить</button>
         </p> }
-        <label>Карта списания<select name="cardId" [(ngModel)]="addition.cardId" required>
+        <label>{{ modal() === 'add' ? 'Карта списания' : 'Карта зачисления' }}<select name="cardId" [(ngModel)]="addition.cardId" required>
           <option value="">{{ cardsLoading() ? 'Загрузка карт…' : 'Выберите карту' }}</option>
           @for (card of cards(); track card.id) {
-            <option [value]="card.id" [disabled]="card.frozen || card.balance <= 0">{{ card.name }} · {{ money(card.balance, card.currency) }}{{ card.frozen ? ' · заморожена' : '' }}</option>
+            <option [value]="card.id" [disabled]="card.frozen || (modal() === 'add' && card.balance <= 0)">{{ card.name }} · {{ money(card.balance, card.currency) }}{{ card.frozen ? ' · заморожена' : '' }}</option>
           }
         </select></label>
         @if (!cardsLoading() && !cardsError() && !cards().length) {
           <p class="muted">Добавьте карту в валюте вклада. <a routerLink="/cards">Перейти к картам</a></p>
         }
-        @if (fundingCard(); as card) { <p class="muted">Доступно {{ money(card.balance, card.currency) }}</p> }
-        <label>Сумма, {{ current.currency }}<input type="number" name="amount" [(ngModel)]="addition.amount" [attr.max]="fundingCard()?.balance ?? null" min="0.01" step="0.01" required></label>
-        <label>Дата пополнения<input type="date" name="occurredOn" [(ngModel)]="addition.occurredOn" [min]="current.startsOn" [max]="current.endsOn" required></label>
+                @if (modal() === 'interest') { <p class="muted">Введите сумму, которую банк фактически выплатил на карту. Чтобы вложить её обратно, затем пополните вклад с этой карты.</p> }
+        <label>Сумма, {{ current.currency }}<input type="number" name="amount" [(ngModel)]="addition.amount" [attr.max]="modal() === 'add' ? fundingCard()?.balance ?? null : null" min="0.01" step="0.01" required></label>
+        <label>Дата операции<input type="date" name="occurredOn" [(ngModel)]="addition.occurredOn" [min]="current.startsOn" [attr.max]="current.endsOn" required></label>
         @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
         <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
-          <button class="button primary" type="submit" [disabled]="busy() || cardsLoading() || !!cardsError() || !fundingCard()">Пополнить</button></div>
+          <button class="button primary" type="submit" [disabled]="busy() || cardsLoading() || !!cardsError() || !fundingCard()">{{ modal() === 'add' ? 'Пополнить' : 'Сохранить' }}</button></div>
       </form>
+    </saldo-modal>
+  }
+  @if (modal() === 'deleteMovement') {
+    <saldo-modal title="Удалить запись?" [busy]="busy()" (dismiss)="modal.set(null)">
+      <p class="muted">Зачисление на карту удалится. Для снятия основная сумма вклада и расчёт процентов изменятся.</p>
+      @if (actionError()) { <p class="alert" role="alert">{{ actionError() }}</p> }
+      <div class="form-actions"><button class="button secondary" type="button" [disabled]="busy()" (click)="modal.set(null)">Отмена</button>
+        <button class="button danger" type="button" [disabled]="busy()" (click)="removeMovement()">Удалить</button></div>
     </saldo-modal>
   }
   @if (modal() === 'delete') {

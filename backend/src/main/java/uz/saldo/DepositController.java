@@ -29,7 +29,7 @@ class DepositController {
                  @NotNull @DecimalMin("0") @DecimalMax("1000")
                  @Digits(integer = 5, fraction = 4) BigDecimal annualRate,
                  @NotNull LocalDate startsOn, LocalDate endsOn,
-                 Unit termUnit, @Positive @Max(36500) Integer termLength, UUID cardId) {}
+                 Unit termUnit, @Positive @Max(36500) Integer termLength, UUID cardId, boolean indefinite) {}
 
     record Deposit(UUID id, String name, Kind kind, BigDecimal principal, String currency,
                    BigDecimal annualRate, LocalDate startsOn, LocalDate endsOn, boolean fundedFromCard) {}
@@ -40,8 +40,8 @@ class DepositController {
     record TopUp(UUID id, BigDecimal amount, LocalDate occurredOn, UUID cardId) {}
 
     record Calculation(LocalDate from, LocalDate to, long days, String currency,
-                       BigDecimal openingPrincipal, BigDecimal topUps, BigDecimal interest,
-                       BigDecimal closingBalance) {}
+                       BigDecimal openingPrincipal, BigDecimal topUps, BigDecimal withdrawals, BigDecimal interest,
+                       BigDecimal closingPrincipal, BigDecimal closingBalance) {}
 
     @GetMapping
     OwnedQuery.Page<Deposit> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Kind kind,
@@ -55,7 +55,7 @@ class DepositController {
                                   @RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "20") int size) {
         return new OwnedQuery("deposits", jwt).filter("kind =", kind == null ? null : kind.name())
-                .filter("currency =", currency).filter("ends_on >", activeFrom).filter("starts_on <=", activeTo)
+                .filter("currency =", currency).filter("coalesce(ends_on, 'infinity'::date) >", activeFrom).filter("starts_on <=", activeTo)
                 .filter("annual_rate >=", minAnnualRate).filter("annual_rate <=", maxAnnualRate)
                 .page(deposits.db(), DepositService.COLUMNS, Deposit.class,
                         Map.of("name", "lower(name)", "kind", "kind", "startsOn", "starts_on",

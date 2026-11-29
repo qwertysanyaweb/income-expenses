@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -72,15 +73,22 @@ class DepositService {
             }
         }
         LocalDate end = endDate(input);
-        boolean invalidatesTopUps = db.sql("""
-                SELECT EXISTS (SELECT 1 FROM deposit_topups WHERE deposit_id = :id
-                    AND (:fixed OR :currencyChanged OR occurred_on < :start OR occurred_on >= :end))
+        boolean invalidatesHistory = db.sql("""
+                SELECT EXISTS (
+                    SELECT 1 FROM deposit_topups WHERE deposit_id = :id
+                      AND (:fixed OR :currencyChanged OR occurred_on < :start OR occurred_on >= :end)
+                    UNION ALL
+                    SELECT 1 FROM deposit_movements WHERE deposit_id = :id
+                      AND (:currencyChanged OR occurred_on < :start OR occurred_on > :end
+                           OR (kind = 'WITHDRAWAL' AND CAST(:end AS date) IS NOT NULL))
+                )
                 """).param("id", id).param("fixed", input.kind() == Kind.FIXED)
                 .param("currencyChanged", !input.currency().equals(previous.currency()))
                 .param("start", input.startsOn()).param("end", end).query(Boolean.class).single();
-        if (invalidatesTopUps) {
-            throw ApiException.badRequest("Existing top-ups are incompatible with the new deposit terms");
+        if (invalidatesHistory) {
+            throw ApiException.badRequest("Existing deposit movements are incompatible with the new terms");
         }
+        requireNonnegativePrincipal(id, input.principal());
         return save("""
                 UPDATE deposits SET name = :name, kind = :kind, principal = :principal, currency = :currency,
                     annual_rate = :rate, starts_on = :start, ends_on = :end
@@ -105,7 +113,7 @@ class DepositService {
         if (deposit.kind() != Kind.REPLENISHABLE) {
             throw ApiException.badRequest("Only replenishable deposits accept top-ups");
         }
-        if (input.occurredOn().isBefore(deposit.startsOn()) || !input.occurredOn().isBefore(deposit.endsOn())) {
+        if (input.occurredOn().isBefore(deposit.startsOn()) || (deposit.endsOn() != null && !input.occurredOn().isBefore(deposit.endsOn()))) {
             throw ApiException.badRequest("Top-up date must fall within deposit term");
         }
         UUID expense = ledger.depositExpense(owner, input.cardId(), input.amount(), deposit.currency(),
@@ -124,11 +132,12 @@ class DepositService {
     @Transactional
     public void removeTopUp(UUID owner, UUID id, UUID topUpId) {
         ledger.lock(owner);
-        get(owner, id, true);
+        Deposit deposit = get(owner, id, true);
         var removed = db.sql("""
                 DELETE FROM deposit_topups WHERE deposit_id = :deposit AND id = :id RETURNING expense_entry_id
                 """).param("deposit", id).param("id", topUpId).query(RemovedTopUp.class)
                 .optional().orElseThrow(ApiException::notFound);
+        requireNonnegativePrincipal(id, deposit.principal());
         if (removed.expenseEntryId() != null) {
             db.sql("DELETE FROM entries WHERE id = :id AND user_id = :owner")
                     .param("id", removed.expenseEntryId()).param("owner", owner).update();
@@ -139,7 +148,7 @@ class DepositService {
     public Calculation calculate(UUID owner, UUID id, Unit unit, LocalDate from, LocalDate to) {
         Deposit deposit = get(owner, id, false);
         LocalDate start = from == null ? deposit.startsOn() : from;
-        if (start.isBefore(deposit.startsOn()) || !start.isBefore(deposit.endsOn())) {
+        if (start.isBefore(deposit.startsOn()) || (deposit.endsOn() != null && !start.isBefore(deposit.endsOn()))) {
             throw ApiException.badRequest("Calculation start must fall within deposit term");
         }
         if (unit != Unit.PERIOD && to != null) {
@@ -148,30 +157,44 @@ class DepositService {
         LocalDate end = switch (unit) {
             case DAY -> start.plusDays(1);
             case MONTH -> start.plusMonths(1);
-            case PERIOD -> to == null ? deposit.endsOn() : to;
+            case PERIOD -> to != null ? to : defaultCalculationEnd(deposit, start);
         };
-        if (end.isAfter(deposit.endsOn()) && unit != Unit.PERIOD) {
+        if (deposit.endsOn() != null && end.isAfter(deposit.endsOn()) && unit != Unit.PERIOD) {
             end = deposit.endsOn();
         }
-        if (!end.isAfter(start) || end.isAfter(deposit.endsOn())) {
+        if (end.isAfter(LATEST) || !end.isAfter(start) || (deposit.endsOn() != null && end.isAfter(deposit.endsOn()))) {
             throw ApiException.badRequest("Calculation end must follow start and be within deposit term");
         }
         Accrual sums = db.sql("""
                 SELECT coalesce(sum(amount) FILTER (WHERE occurred_on < :start), 0) AS previous,
-                       coalesce(sum(amount) FILTER (WHERE occurred_on >= :start), 0) AS top_ups,
+                       coalesce(sum(amount) FILTER (WHERE occurred_on >= :start AND amount > 0), 0) AS top_ups,
+                       coalesce(sum(-amount) FILTER (WHERE occurred_on >= :start AND amount < 0), 0) AS withdrawals,
                        coalesce(sum(amount * (:end - greatest(occurred_on, :start))), 0) AS weighted
-                FROM deposit_topups WHERE deposit_id = :id AND occurred_on < :end
+                FROM deposit_principal_changes WHERE deposit_id = :id AND occurred_on < :end
                 """).param("id", id).param("start", start).param("end", end).query(Accrual.class).single();
         long days = ChronoUnit.DAYS.between(start, end);
         BigDecimal weightedPrincipal = deposit.principal().multiply(BigDecimal.valueOf(days)).add(sums.weighted());
         BigDecimal interest = weightedPrincipal.multiply(deposit.annualRate())
                 .divide(BigDecimal.valueOf(36_500), 2, RoundingMode.HALF_UP);
         BigDecimal opening = deposit.principal().add(sums.previous());
-        return new Calculation(start, end, days, deposit.currency(), opening, sums.topUps(), interest,
-                opening.add(sums.topUps()).add(interest));
+        BigDecimal closing = opening.add(sums.topUps()).subtract(sums.withdrawals());
+        return new Calculation(start, end, days, deposit.currency(), opening, sums.topUps(), sums.withdrawals(),
+                interest, closing, closing.add(interest));
     }
 
-    record Accrual(BigDecimal previous, BigDecimal topUps, BigDecimal weighted) {}
+    void requireNonnegativePrincipal(UUID id, BigDecimal initial) {
+        BigDecimal minimum = db.sql("""
+                SELECT coalesce(min(running), 0) FROM (
+                    SELECT sum(sum(amount)) OVER (ORDER BY occurred_on) AS running
+                    FROM deposit_principal_changes WHERE deposit_id = :id GROUP BY occurred_on
+                ) history
+                """).param("id", id).query(BigDecimal.class).single();
+        if (initial.add(minimum).signum() < 0) {
+            throw ApiException.badRequest("Insufficient deposit principal on the recorded date");
+        }
+    }
+
+    record Accrual(BigDecimal previous, BigDecimal topUps, BigDecimal withdrawals, BigDecimal weighted) {}
 
     private Deposit save(String sql, UUID owner, UUID id, Input input, LocalDate end) {
         return db.sql(sql + " RETURNING " + COLUMNS).param("id", id).param("owner", owner)
@@ -181,9 +204,24 @@ class DepositService {
                 .query(Deposit.class).optional().orElseThrow(ApiException::notFound);
     }
 
+    private static LocalDate defaultCalculationEnd(Deposit deposit, LocalDate start) {
+        if (deposit.endsOn() != null) return deposit.endsOn();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
+        return today.isAfter(start) ? today : start.plusDays(1);
+    }
+
     private static LocalDate endDate(Input input) {
         LocalDate start = input.startsOn();
+        if (start.isBefore(EARLIEST) || !start.isBefore(LATEST)) {
+            throw ApiException.badRequest("Invalid deposit start date");
+        }
         LocalDate end = input.endsOn();
+        if (input.indefinite()) {
+            if (input.kind() != Kind.REPLENISHABLE || end != null || input.termUnit() != null || input.termLength() != null) {
+                throw ApiException.badRequest("An indefinite deposit must be replenishable and have no end date");
+            }
+            return null;
+        }
         if (end == null) {
             if (input.termLength() == null || input.termUnit() == null || input.termUnit() == Unit.PERIOD) {
                 throw ApiException.badRequest("Provide endsOn or termLength with DAY or MONTH");

@@ -71,7 +71,7 @@
               <span>{{ deposit.name }}</span>
               <strong>{{ money(deposit.principal, deposit.currency) }}</strong>
               <small>Начальная сумма · {{ deposit.annualRate }}% годовых</small>
-              <small>До {{ dateLabel(deposit.endsOn) }}</small>
+              <small>{{ deposit.endsOn ? 'До ' + dateLabel(deposit.endsOn) : 'Бессрочный' }}</small>
             </span>
           </a>
         </li>
