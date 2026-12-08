@@ -94,6 +94,13 @@ export class Api {
     }
   }
 
+  async deleteAccount(password: string) {
+    await this.authorized(token => firstValueFrom(this.http.post<void>('/api/auth/delete-account', { password }, {
+      headers: { Authorization: 'Bearer ' + token }
+    })));
+    await this.setSession(null);
+  }
+
   get<T>(path: string, query: Query = {}) {
     const params = Object.entries(query).reduce((result, [key, value]) =>
       value === undefined || value === null || value === '' ? result : result.set(key, value), new HttpParams());

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { Api, errorMessage } from './api';
 
@@ -23,6 +23,7 @@ export class AuthPage {
 
   private readonly api = inject(Api);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   async submit() {
     if (this.busy()) return;
@@ -36,7 +37,7 @@ export class AuthPage {
         this.pending.set(true);
       } else {
         await this.api.login(this.email.trim(), this.password);
-        await this.router.navigateByUrl('/');
+        await this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('deleteAccount') === 'true' ? '/delete-account' : '/');
       }
     } catch (error) {
       if (!this.registering() && error instanceof HttpErrorResponse && error.status === 403) {

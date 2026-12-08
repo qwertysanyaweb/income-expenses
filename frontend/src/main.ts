@@ -17,6 +17,8 @@ const authenticated: CanActivateFn = () => !!inject(Api).session() || inject(Rou
 const guest: CanActivateFn = () => !inject(Api).session() || inject(Router).createUrlTree(['/']);
 
 const routes: Routes = [
+  { path: 'privacy', loadComponent: () => import('./app/account-pages').then(module => module.PrivacyPage) },
+  { path: 'delete-account', loadComponent: () => import('./app/account-pages').then(module => module.DeleteAccountPage) },
   { path: 'verify-email', loadComponent: () => import('./app/verify-email').then(module => module.VerifyEmail) },
   { path: 'login', component: AuthPage, canActivate: [guest], data: { view: 'login' } },
   { path: 'register', component: AuthPage, canActivate: [guest], data: { view: 'register' } },

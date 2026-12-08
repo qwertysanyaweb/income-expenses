@@ -216,6 +216,23 @@ function authRoutes(secret) {
     response.sendStatus(204);
   });
 
+  router.post('/delete-account', authentication(secret), async (request, response) => {
+    const password = request.body?.password;
+    if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
+      fail(400, 'Invalid password');
+    }
+    await transaction(async run => {
+      const [account] = await run('SELECT password_hash FROM users WHERE id = ? FOR UPDATE', [request.owner]);
+      const hash = account?.password_hash.replace(/^\{bcrypt\}/, '') || fallbackHash;
+      if (!await bcrypt.compare(password, hash) || !account) fail(403, 'Incorrect password');
+
+      // MariaDB checks foreign keys immediately. Remove deposits before their linked ledger entries.
+      await run('DELETE FROM deposits WHERE user_id = ?', [request.owner]);
+      await run('DELETE FROM users WHERE id = ?', [request.owner]);
+    });
+    response.sendStatus(204);
+  });
+
   router.get('/me', authentication(secret), async (request, response) => {
     const [account] = await query('SELECT * FROM users WHERE id = ? AND email_verified_at IS NOT NULL', [request.owner]);
     if (!account) fail(401, 'Unauthorized');

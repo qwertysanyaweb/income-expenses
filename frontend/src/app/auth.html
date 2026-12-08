@@ -54,6 +54,7 @@
           <a [routerLink]="registering() ? '/login' : '/register'">{{ registering() ? 'Войти' : 'Создать аккаунт' }}</a>
         </p>
       }
+      <p class="auth-switch"><a routerLink="/privacy">Политика конфиденциальности</a> · <a routerLink="/delete-account">Удаление аккаунта</a></p>
     </div>
   </section>
 </main>

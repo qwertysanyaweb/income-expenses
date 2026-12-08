@@ -101,6 +101,12 @@
 }
 
 @layer components {
+  .account-page { width: min(100% - 2rem, 46rem); margin: 2rem auto; padding: clamp(1.15rem, 4vw, 2.25rem); }
+  .account-page > * + * { margin-top: 1rem; }
+  .account-page .stacked-form { max-width: 25rem; }
+  .account-page .confirm-deletion { display: flex; align-items: flex-start; gap: .55rem; }
+  .account-page .confirm-deletion input { width: auto; margin-top: .2rem; }
+  .account-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: 1rem 0; font-size: .88rem; }
   .button, .icon-button, .text-button {
     display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
     font-weight: 630; border: 1px solid transparent; border-radius: .65rem; white-space: nowrap;

@@ -26,6 +26,10 @@
     <main class="workspace">
       @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
       <router-outlet />
+      <footer class="account-links">
+        <a routerLink="/privacy">Конфиденциальность</a>
+        <a routerLink="/delete-account">Удаление аккаунта</a>
+      </footer>
     </main>
   </div>
 </div>

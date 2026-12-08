@@ -91,6 +91,12 @@ async function check() {
   await call('/categories/' + category.id + '/image', 'PUT', file, 204);
   assert.equal((await call('/categories/' + category.id)).hasImage, true);
   await call('/categories/' + category.id + '/image', 'DELETE', undefined, 204);
+  await call('/auth/delete-account', 'POST', { password: 'incorrect password' }, 403);
+  assert.equal((await call('/auth/me')).email, email);
+  await call('/auth/delete-account', 'POST', { password }, 204);
+  await call('/auth/me', 'GET', undefined, 401);
+  await call('/auth/login', 'POST', { email, password }, 401);
+  await call('/auth/refresh', 'POST', { refreshToken: migratedLogin.refreshToken }, 401);
   await call('/auth/logout', 'POST', { refreshToken: session.refreshToken }, 204);
   console.log('Passed smoke test: email, JWT, card balances, transfers, deposit accrual, images');
 }
