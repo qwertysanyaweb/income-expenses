@@ -9,7 +9,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "assets": ["public"],
+            "assets": [{ "glob": "google-g.png", "input": "public", "output": "/" }],
             "browser": "src/main.ts", "index": "src/index.html", "tsConfig": "tsconfig.json",
             "styles": ["src/styles.css"], "outputPath": "dist/saldo", "outputHashing": "all"
           }
