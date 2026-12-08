@@ -9,6 +9,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "assets": ["public"],
             "browser": "src/main.ts", "index": "src/index.html", "tsConfig": "tsconfig.json",
             "styles": ["src/styles.css"], "outputPath": "dist/saldo", "outputHashing": "all"
           }

@@ -33,9 +33,17 @@ function loadGoogle() {
   template: `
     <div #googleButton></div>
     @if (native && enabled()) {
-      <button class="button secondary wide" type="button" [disabled]="busy()" (click)="startAndroid()">Войти через Google</button>
+      <button class="google-native-button" type="button" [disabled]="busy()" (click)="startAndroid()">
+        <img src="google-g.png" width="18" height="18" alt=""> Войти через Google
+      </button>
     }
     @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+  `,
+  styles: `
+    .google-native-button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px;
+      padding: 0 12px; border: 1px solid #747775; border-radius: 4px; color: #1f1f1f;
+      background: #fff; font-size: 14px; font-weight: 500; }
+    .google-native-button:disabled { opacity: .65; }
   `,
 })
 export class GoogleButton implements OnDestroy {
