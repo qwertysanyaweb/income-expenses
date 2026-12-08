@@ -7,6 +7,7 @@ const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { query, transaction } = require('./db.cjs');
+const { googleIdentity } = require('./google-auth.cjs');
 
 const issuer = 'saldo';
 const accessSeconds = 900;
@@ -15,6 +16,7 @@ const tokenFormat = /^[\w-]{43}$/;
 const token = () => randomBytes(32).toString('base64url');
 const digest = value => createHash('sha256').update(value).digest('base64');
 const fallbackHash = bcrypt.hashSync(randomUUID(), 10);
+const googleOnly = '!google';
 const escapeHtml = value => value.replace(/[&<>"']/g, character =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
@@ -38,7 +40,7 @@ function refreshHash(request) {
 }
 
 function publicUser(account) {
-  return { id: account.id, email: account.email, fullName: account.full_name };
+  return { id: account.id, email: account.email, fullName: account.full_name, passwordRequired: account.password_hash !== googleOnly };
 }
 
 function authentication(secret) {
@@ -72,6 +74,7 @@ function authRoutes(secret) {
   });
   const layout = readFileSync(join(__dirname, '../backend/src/main/resources/email-layout.html'), 'utf8');
   const limiter = new RateLimiterMemory({ points: 15, duration: 60 });
+  const google = googleIdentity(process.env.GOOGLE_CLIENT_ID, fail);
 
   router.use(async (request, response, next) => {
     response.set('Cache-Control', 'no-store');
@@ -196,6 +199,43 @@ function authRoutes(secret) {
     response.json(await issue(query, account));
   });
 
+  router.post('/google/challenge', async (_request, response) => {
+    response.json(await google.challenge(query));
+  });
+
+  router.post('/google', async (request, response) => {
+    const identity = await google.verify(request.body?.credential);
+    const result = await transaction(async run => {
+      await google.consume(run, identity);
+      const [linked] = await run(`SELECT u.* FROM users u JOIN google_accounts g ON g.user_id = u.id
+                                WHERE g.google_subject = ? FOR UPDATE`, [identity.subject]);
+      if (linked) return issue(run, linked);
+
+      const [account] = await run('SELECT * FROM users WHERE email = ? FOR UPDATE', [identity.email]);
+      if (account) {
+        const password = request.body?.password;
+        if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
+          fail(409, 'Enter your Saldo password to link Google');
+        }
+        const hash = account.password_hash.replace(/^\{bcrypt\}/, '');
+        if (hash === googleOnly || !await bcrypt.compare(password, hash)) fail(403, 'Incorrect password');
+        if (!account.email_verified_at) {
+          // An account with a verified Google identity and the existing password can be activated.
+          await run('UPDATE users SET email_verified_at = UTC_TIMESTAMP() WHERE id = ?', [account.id]);
+          await run('DELETE FROM email_verifications WHERE user_id = ?', [account.id]);
+        }
+      }
+      const user = account || { id: randomUUID(), email: identity.email, full_name: identity.name, password_hash: googleOnly };
+      if (!account) {
+        await run(`INSERT INTO users (id, email, full_name, password_hash, email_verified_at)
+                   VALUES (?, ?, ?, ?, UTC_TIMESTAMP())`, [user.id, user.email, user.full_name, user.password_hash]);
+      }
+      await run('INSERT INTO google_accounts (user_id, google_subject) VALUES (?, ?)', [user.id, identity.subject]);
+      return issue(run, user);
+    });
+    response.json(result);
+  });
+
   router.post('/refresh', async (request, response) => {
     const hash = refreshHash(request);
     const result = await transaction(async run => {
@@ -218,13 +258,21 @@ function authRoutes(secret) {
 
   router.post('/delete-account', authentication(secret), async (request, response) => {
     const password = request.body?.password;
-    if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
+    const identity = request.body?.credential ? await google.verify(request.body.credential) : null;
+    if (!identity && (typeof password !== 'string' || !password || Buffer.byteLength(password) > 72)) {
       fail(400, 'Invalid password');
     }
     await transaction(async run => {
       const [account] = await run('SELECT password_hash FROM users WHERE id = ? FOR UPDATE', [request.owner]);
-      const hash = account?.password_hash.replace(/^\{bcrypt\}/, '') || fallbackHash;
-      if (!await bcrypt.compare(password, hash) || !account) fail(403, 'Incorrect password');
+      if (identity) {
+        await google.consume(run, identity);
+        const [linked] = await run('SELECT user_id FROM google_accounts WHERE google_subject = ? AND user_id = ?',
+          [identity.subject, request.owner]);
+        if (!linked || !account) fail(403, 'Google account does not match');
+      } else {
+        const hash = account?.password_hash.replace(/^\{bcrypt\}/, '') || fallbackHash;
+        if (!await bcrypt.compare(password, hash) || !account) fail(403, 'Incorrect password');
+      }
 
       // MariaDB checks foreign keys immediately. Remove deposits before their linked ledger entries.
       await run('DELETE FROM deposits WHERE user_id = ?', [request.owner]);

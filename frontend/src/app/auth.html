@@ -16,7 +16,16 @@
   </section>
   <section class="auth-form-pane">
     <div class="auth-form-wrap">
-      @if (pending()) {
+      @if (googleToLink(); as credential) {
+        <h2>Связать аккаунт с Google</h2>
+        <p>Для этого e-mail уже есть аккаунт Saldo. Введи его пароль, чтобы подключить вход через Google.</p>
+        <form class="stacked-form" (ngSubmit)="googleLogin(credential, password)">
+          <label>Пароль Saldo<input name="linkPassword" type="password" autocomplete="current-password" [(ngModel)]="password" required></label>
+          @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+          <button class="button primary wide" type="submit" [disabled]="busy() || !password">Связать и войти</button>
+          <button class="button secondary wide" type="button" (click)="googleToLink.set(''); password = ''; error.set('')" [disabled]="busy()">Отмена</button>
+        </form>
+      } @else if (pending()) {
         <span class="icon-tile large"><lucide-icon name="mail" /></span>
         <h2>Проверьте почту</h2>
         <p class="muted">Письмо для подтверждения отправлено на <strong>{{ email }}</strong>.</p>
@@ -53,6 +62,7 @@
           {{ registering() ? 'Уже есть аккаунт?' : 'Впервые в Saldo?' }}
           <a [routerLink]="registering() ? '/login' : '/register'">{{ registering() ? 'Войти' : 'Создать аккаунт' }}</a>
         </p>
+        <saldo-google-button (credential)="googleLogin($event)" />
       }
       <p class="auth-switch"><a routerLink="/privacy">Политика конфиденциальности</a> · <a routerLink="/delete-account">Удаление аккаунта</a></p>
     </div>

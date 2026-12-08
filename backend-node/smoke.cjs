@@ -22,6 +22,7 @@ async function call(path, method = 'GET', body, expected = 200) {
 
 async function check() {
   await call('/health');
+  assert.deepEqual(await call('/auth/google/challenge', 'POST', {}), { enabled: false });
   const fullName = 'Тестовый пользователь';
   await call('/auth/register', 'POST', { email, password, fullName }, 201);
   await call('/auth/login', 'POST', { email, password }, 403);

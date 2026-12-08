@@ -8,7 +8,7 @@ export type DepositKind = 'FIXED' | 'REPLENISHABLE';
 export type CalculationUnit = 'DAY' | 'MONTH' | 'PERIOD';
 export type Query = Record<string, string | number | null | undefined>;
 
-export interface User { id: string; email: string; fullName: string | null }
+export interface User { id: string; email: string; fullName: string | null; passwordRequired?: boolean }
 export interface Session { accessToken: string; refreshToken: string; user: User }
 export interface PendingRegistration { email: string; verificationRequired: boolean }
 export interface Page<T> { items: T[]; page: number; size: number; totalElements: number }
@@ -94,8 +94,18 @@ export class Api {
     }
   }
 
-  async deleteAccount(password: string) {
-    await this.authorized(token => firstValueFrom(this.http.post<void>('/api/auth/delete-account', { password }, {
+  googleChallenge() {
+    return firstValueFrom(this.http.post<{ enabled: false } | { enabled: true; clientId: string; nonce: string }>(
+      '/api/auth/google/challenge', {}
+    ));
+  }
+
+  async googleLogin(credential: string, password?: string) {
+    await this.setSession(await firstValueFrom(this.http.post<Session>('/api/auth/google', { credential, password })));
+  }
+
+  async deleteAccount(proof: { password: string } | { credential: string }) {
+    await this.authorized(token => firstValueFrom(this.http.post<void>('/api/auth/delete-account', proof, {
       headers: { Authorization: 'Bearer ' + token }
     })));
     await this.setSession(null);

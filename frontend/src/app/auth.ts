@@ -4,9 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { Api, errorMessage } from './api';
+import { GoogleButton } from './google-button';
 
 @Component({
-  imports: [FormsModule, RouterLink, LucideAngularModule],
+  imports: [FormsModule, RouterLink, LucideAngularModule, GoogleButton],
   templateUrl: './auth.html',
 })
 export class AuthPage {
@@ -17,6 +18,7 @@ export class AuthPage {
   readonly error = signal('');
   readonly notice = signal('');
   readonly showPassword = signal(false);
+  readonly googleToLink = signal('');
   email = '';
   password = '';
   fullName = '';
@@ -24,6 +26,29 @@ export class AuthPage {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+
+  async googleLogin(credential: string, password?: string) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.googleLogin(credential, password);
+      await this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('deleteAccount') === 'true' ? '/delete-account' : '/');
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409 &&
+          error.error?.message === 'Enter your Saldo password to link Google') {
+        this.googleToLink.set(credential);
+        this.password = '';
+      } else if (error instanceof HttpErrorResponse && error.error?.message === 'Incorrect password') {
+        this.error.set('Пароль Saldo не подошёл.');
+      } else {
+        this.googleToLink.set('');
+        this.error.set('Не удалось войти через Google. Повтори попытку или войди по e-mail.');
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   async submit() {
     if (this.busy()) return;
