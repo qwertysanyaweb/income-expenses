@@ -57,6 +57,7 @@ class EntryController {
                 .filter("category_id =", categoryId).filter("card_id =", cardId).filter("currency =", currency)
                 .filter("occurred_on >=", from).filter("occurred_on <=", to)
                 .filter("exclude_from_totals =", excludeFromTotals).filter("amount >=", minAmount).filter("amount <=", maxAmount)
+                .tieBreaker("occurredOn".equals(sort) ? "created_at" : null)
                 .page(db, COLUMNS, Entry.class, SORT, sort, direction, page, size);
     }
 

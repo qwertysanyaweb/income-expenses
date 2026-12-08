@@ -75,7 +75,11 @@ async function check() {
   assert.equal((await call('/entries?size=100')).totalElements, 4);
   const entry = await call('/entries', 'POST', { kind: 'INCOME', cardId: first.id, amount: 100,
     currency: 'UZS', occurredOn: month + '-30' }, 201);
+  const newerEntry = await call('/entries', 'POST', { kind: 'INCOME', amount: 25,
+    currency: 'UZS', occurredOn: month + '-30' }, 201);
+  assert.deepEqual((await call('/entries?size=2')).items.map(item => item.id), [newerEntry.id, entry.id]);
   assert.equal((await call('/cards/' + first.id)).balance, 1020);
+  await call('/entries/' + newerEntry.id, 'DELETE', undefined, 204);
   await call('/entries/' + entry.id, 'DELETE', undefined, 204);
   assert.equal((await call('/cards/' + first.id)).balance, 920);
   await call('/cards/' + first.id + '/status', 'PUT', { frozen: true }, 204);

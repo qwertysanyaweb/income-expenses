@@ -113,7 +113,8 @@ export class Entries {
       ...this.form, amount: this.form.amount, currency: this.form.currency.trim().toUpperCase(),
       categoryId: this.form.categoryId || null, cardId: this.form.cardId || null, description: this.form.description.trim() || null
     };
-    await this.mutate(() => this.api.write(entry ? 'PUT' : 'POST', entry ? '/entries/' + entry.id : '/entries', data));
+    await this.mutate(() => this.api.write(entry ? 'PUT' : 'POST', entry ? '/entries/' + entry.id : '/entries', data),
+      entry ? this.list.data().page : 0);
   }
 
   async remove() {
@@ -121,14 +122,14 @@ export class Entries {
     if (entry) await this.mutate(() => this.api.write('DELETE', '/entries/' + entry.id));
   }
 
-  private async mutate(action: () => Promise<unknown>) {
+  private async mutate(action: () => Promise<unknown>, page = this.list.data().page) {
     if (this.saving()) return;
     this.saving.set(true);
     this.actionError.set('');
     try {
       await action();
       this.modal.set(null);
-      await this.load(this.list.data().page);
+      await this.load(page);
     } catch (error) {
       this.actionError.set(errorMessage(error));
     } finally {

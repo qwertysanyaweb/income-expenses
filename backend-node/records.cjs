@@ -160,7 +160,7 @@ function recordRoutes() {
 
   router.get('/entries', async (request, response) => {
     response.json(await page(request, 'entries', entryFields,
-      { occurredOn: 'occurred_on', amount: 'amount', kind: 'kind', currency: 'currency', description: 'description' },
+      { occurredOn: ['occurred_on', 'created_at'], amount: 'amount', kind: 'kind', currency: 'currency', description: 'description' },
       ['occurredOn', 'desc'], {
         ...ranges, kind: ['kind = ?', value => pick(value, kinds)], categoryId: ['category_id = ?', id], cardId: ['card_id = ?', id],
         currency: ['currency = ?', currency], excludeFromTotals: ['exclude_from_totals = ?', boolean]

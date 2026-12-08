@@ -99,8 +99,9 @@ async function page(request, table, columns, sort, defaults, filters = {}, run =
   }
   const from = ' FROM ' + table + ' WHERE ' + clauses.join(' AND ');
   const [count] = await run('SELECT COUNT(*) AS total' + from, params);
-  const rows = await run('SELECT ' + columns + from + ' ORDER BY ' + sort[order] + ' ' + direction +
-    ', id ' + direction + ' LIMIT ? OFFSET ?', [...params, size, index * size]);
+  const orderBy = [sort[order]].flat().concat('id').map(column => column + ' ' + direction).join(', ');
+  const rows = await run('SELECT ' + columns + from + ' ORDER BY ' + orderBy +
+    ' LIMIT ? OFFSET ?', [...params, size, index * size]);
   return { items: rows.map(json), page: index, size, totalElements: Number(count.total) };
 }
 

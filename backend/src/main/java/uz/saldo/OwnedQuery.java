@@ -12,6 +12,7 @@ final class OwnedQuery {
     private final String table;
     private final Map<String, Object> parameters = new LinkedHashMap<>();
     private final List<String> conditions = new ArrayList<>();
+    private String tieBreaker;
 
     OwnedQuery(String table, Jwt jwt) {
         this.table = table;
@@ -31,6 +32,11 @@ final class OwnedQuery {
         return this;
     }
 
+    OwnedQuery tieBreaker(String column) {
+        tieBreaker = column;
+        return this;
+    }
+
     <T> Page<T> page(JdbcClient db, String columns, Class<T> type, Map<String, String> allowedSort,
                      String sort, String direction, int page, int size) {
         String order = allowedSort.get(sort);
@@ -42,7 +48,9 @@ final class OwnedQuery {
         }
         String from = " FROM " + table + " WHERE " + String.join(" AND ", conditions);
         long total = db.sql("SELECT count(*)" + from).params(parameters).query(Long.class).single();
-        var items = db.sql("SELECT " + columns + from + " ORDER BY " + order + " " + direction
+        String tieOrder = tieBreaker == null ? "" : ", " + tieBreaker + " " + direction
+                + ("desc".equals(direction) ? " NULLS LAST" : " NULLS FIRST");
+        var items = db.sql("SELECT " + columns + from + " ORDER BY " + order + " " + direction + tieOrder
                         + ", id ASC LIMIT :limit OFFSET :offset")
                 .params(parameters).param("limit", size).param("offset", (long) page * size).query(type).list();
         return new Page<>(items, page, size, total);
