@@ -22,7 +22,7 @@
       <label>Ставка до, %<input type="number" name="maxAnnualRate" [(ngModel)]="filters.maxAnnualRate" [min]="filters.minAnnualRate ?? 0" step="0.0001"></label>
       <label>Сортировать<select name="sort" [(ngModel)]="filters.sort">
         <option value="startsOn">По дате открытия</option><option value="endsOn">По дате окончания</option><option value="name">По названию</option>
-        <option value="principal">По сумме</option><option value="annualRate">По ставке</option><option value="kind">По типу</option>
+        <option value="currentPrincipal">По текущей сумме</option><option value="annualRate">По ставке</option><option value="kind">По типу</option>
         <option value="currency">По валюте</option>
       </select></label>
       <label>Порядок<select name="direction" [(ngModel)]="filters.direction">
@@ -49,8 +49,8 @@
             </div>
           </div>
           <h3>{{ deposit.name }}</h3>
-          <small>{{ deposit.kind === 'FIXED' ? 'Фиксированный' : 'Пополняемый' }}</small>
-          <strong>{{ money(deposit.principal, deposit.currency) }}</strong>
+          <small>{{ deposit.kind === 'FIXED' ? 'Фиксированный' : 'Пополняемый' }} · Остаток на сегодня</small>
+          <strong>{{ deposit.currentPrincipal == null ? '—' : money(deposit.currentPrincipal, deposit.currency) }}</strong>
           <p>{{ deposit.annualRate }}% годовых · {{ deposit.endsOn ? 'до ' + dateLabel(deposit.endsOn) : 'бессрочный' }}</p>
           <a class="text-button" [routerLink]="['/deposits', deposit.id]">Открыть вклад <lucide-icon name="arrow-right" /></a>
         </article>

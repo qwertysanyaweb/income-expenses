@@ -132,8 +132,8 @@
             <span class="icon-tile"><lucide-icon name="landmark" /></span>
             <span class="overview-card-info">
               <span>{{ deposit.name }}</span>
-              <strong>{{ money(deposit.principal, deposit.currency) }}</strong>
-              <small>Начальная сумма · {{ deposit.annualRate }}% годовых</small>
+              <strong>{{ deposit.currentPrincipal == null ? '—' : money(deposit.currentPrincipal, deposit.currency) }}</strong>
+              <small>Остаток на сегодня · {{ deposit.annualRate }}% годовых</small>
               <small>{{ deposit.endsOn ? 'До ' + dateLabel(deposit.endsOn) : 'Бессрочный' }}</small>
             </span>
           </a>

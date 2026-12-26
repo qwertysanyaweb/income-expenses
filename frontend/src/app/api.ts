@@ -27,7 +27,7 @@ export interface Card { id: string; name: string; currency: string; initialBalan
 export interface CardAdjustment { id: string; amount: number; note: string | null; createdAt: string }
 export interface Category { id: string; name: string; kind: EntryKind; hasImage: boolean }
 export interface Deposit {
-  id: string; name: string; kind: DepositKind; principal: number; currency: string;
+  id: string; name: string; kind: DepositKind; principal: number; currentPrincipal?: number; currency: string;
   annualRate: number; startsOn: string; endsOn: string | null; fundedFromCard: boolean;
 }
 export interface TopUp { id: string; amount: number; occurredOn: string; cardId: string | null }

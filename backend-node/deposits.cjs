@@ -110,9 +110,17 @@ function changes(run, key) {
 function depositRoutes() {
   const router = Router();
   router.get('/deposits', async (request, response) => {
-    response.json(await page(request, 'deposits', fields, {
+    const asOf = today();
+    const listFields = fields + `,
+      CASE WHEN starts_on > '${asOf}' THEN 0
+        ELSE principal + COALESCE((
+          SELECT SUM(amount) FROM deposit_principal_changes
+          WHERE deposit_id = deposits.id AND occurred_on <= '${asOf}'
+        ), 0)
+      END AS current_principal`;
+    response.json(await page(request, 'deposits', listFields, {
       name: 'LOWER(name)', kind: 'kind', startsOn: 'starts_on', endsOn: 'ends_on',
-      annualRate: 'annual_rate', principal: 'principal', currency: 'currency'
+      annualRate: 'annual_rate', principal: 'principal', currentPrincipal: 'current_principal', currency: 'currency'
     }, ['startsOn', 'desc'], {
       kind: ['kind = ?', value => pick(value, kinds)], currency: ['currency = ?', currency],
       activeFrom: ["COALESCE(ends_on, '9999-12-31') > ?", date], activeTo: ['starts_on <= ?', date],

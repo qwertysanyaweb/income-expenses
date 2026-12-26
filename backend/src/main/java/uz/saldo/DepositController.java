@@ -33,7 +33,8 @@ class DepositController {
                  Unit termUnit, @Positive @Max(36500) Integer termLength, UUID cardId, boolean indefinite) {}
 
     record Deposit(UUID id, String name, Kind kind, BigDecimal principal, String currency,
-                   BigDecimal annualRate, LocalDate startsOn, LocalDate endsOn, boolean fundedFromCard) {}
+                   BigDecimal annualRate, LocalDate startsOn, LocalDate endsOn, boolean fundedFromCard,
+                   BigDecimal currentPrincipal) {}
 
     record TopUpInput(@NotNull @Positive @Digits(integer = 16, fraction = 2) BigDecimal amount,
                       @NotNull LocalDate occurredOn, @NotNull UUID cardId) {}
@@ -61,7 +62,7 @@ class DepositController {
                 .page(deposits.db(), DepositService.COLUMNS, Deposit.class,
                         Map.of("name", "lower(name)", "kind", "kind", "startsOn", "starts_on",
                                 "endsOn", "ends_on", "annualRate", "annual_rate", "principal", "principal",
-                                "currency", "currency"), sort, direction, page, size);
+                                "currentPrincipal", "current_principal", "currency", "currency"), sort, direction, page, size);
     }
 
     @GetMapping("/{id}")

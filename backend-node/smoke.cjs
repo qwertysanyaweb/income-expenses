@@ -67,6 +67,9 @@ async function check() {
   await call(path + '/movements', 'POST', { kind: 'WITHDRAWAL', amount: 100, cardId: first.id, occurredOn: month + '-20' }, 201);
   await call(path + '/movements', 'POST', { kind: 'INTEREST', amount: 20, cardId: first.id, occurredOn: month + '-28' }, 201);
   assert.deepEqual(await call(path + '/balance?asOf=' + month + '-29'), { principal: 1100, interestPaid: 20 });
+  const listed = await call('/deposits?sort=currentPrincipal');
+  assert.equal(listed.items[0].principal, 1000);
+  assert.equal(listed.items[0].currentPrincipal, 1100);
   const [monthly] = await call(path + '/monthly?through=' + month + '-29');
   assert.equal(monthly.principalChange, 100);
   assert.equal(monthly.interestPaid, 20);

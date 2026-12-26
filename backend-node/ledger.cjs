@@ -58,7 +58,7 @@ function positive(value) {
 function json(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) => {
     const property = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
-    if (['balance', 'amount', 'initialBalance', 'principal', 'annualRate', 'fee', 'feePercent'].includes(property)) {
+    if (['balance', 'amount', 'initialBalance', 'principal', 'currentPrincipal', 'annualRate', 'fee', 'feePercent'].includes(property)) {
       value = Number(value);
     }
     if (['frozen', 'excludeFromTotals', 'fundedFromCard', 'hasImage'].includes(property)) value = Boolean(value);

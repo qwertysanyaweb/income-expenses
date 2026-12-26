@@ -20,7 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class DepositService {
-    static final String COLUMNS = "id, name, kind, principal, currency, annual_rate, starts_on, ends_on, opening_entry_id IS NOT NULL AS funded_from_card";
+    static final String COLUMNS = """
+            id, name, kind, principal, currency, annual_rate, starts_on, ends_on,
+            opening_entry_id IS NOT NULL AS funded_from_card,
+            CASE WHEN starts_on > (now() AT TIME ZONE 'Asia/Tashkent')::date THEN 0
+                ELSE principal + coalesce((
+                    SELECT sum(amount) FROM deposit_principal_changes
+                    WHERE deposit_id = deposits.id AND occurred_on <= (now() AT TIME ZONE 'Asia/Tashkent')::date
+                ), 0)
+            END AS current_principal
+            """;
     private static final LocalDate EARLIEST = LocalDate.of(1, 1, 1);
     private static final LocalDate LATEST = LocalDate.of(9999, 12, 31);
     private final JdbcClient db;
